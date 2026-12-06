@@ -76,6 +76,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--c);outline-offs
 #fx{position:fixed;inset:0;pointer-events:none;z-index:50}
 .overlay{position:fixed;inset:0;background:rgba(5,3,20,.78);display:grid;place-items:center;z-index:40;padding:20px}
 .overlay .card{max-width:420px;width:100%;text-align:center;animation:pop .5s}
+.overlay{overflow-y:auto;align-items:start}.overlay>.card{margin:auto 0}.overlay .cc{text-align:left;animation:none;box-shadow:none;background:rgba(0,0,0,.18)}
 .big{font-size:64px;line-height:1}
 .shop{font-size:96px;text-align:center;line-height:1;margin:6px 0}
 .flip{perspective:900px}.flip .in{transition:transform .8s;transform-style:preserve-3d;position:relative;min-height:240px}
@@ -107,6 +108,12 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--c);outline-offs
 .dad{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:center;text-align:center}
 .dad b{font-family:"Baloo 2";font-size:40px;display:block}
 a.btn{display:block;text-align:center;text-decoration:none}
+.tile.wide{grid-column:1/-1;min-height:84px;flex-direction:row;align-items:center;gap:12px;justify-content:flex-start}
+.gopts{display:grid;gap:10px;margin-top:16px}
+.gopt{background:var(--card);border-radius:18px;min-height:58px;padding:10px 14px;font-weight:800;font-size:18px;box-shadow:0 6px 0 rgba(0,0,0,.2);transition:background .2s,transform .12s}
+.gopt:active{transform:translateY(3px)}.gopt.ok{background:var(--ok);color:#06210f}.gopt.no{background:var(--bad);color:#2a0606}
+.cc{margin-top:12px;text-align:left}.cc dl{display:grid;grid-template-columns:7.2em minmax(0,1fr);gap:8px 10px;margin:12px 0;font-size:15px}.cc dt{color:var(--mute);font-weight:700}.cc dd{margin:0;font-weight:700}
+.hm{display:grid;grid-template-columns:repeat(13,minmax(0,1fr));gap:3px;margin-top:10px}.hm i,.hm span{aspect-ratio:1;border-radius:5px;display:grid;place-items:center;font-size:10px;color:var(--mute);font-style:normal}
 </style>
 <canvas id="fx"></canvas>
 
@@ -114,7 +121,7 @@ a.btn{display:block;text-align:center;text-decoration:none}
 {
 /* ---------- storage ---------- */
 const KEY='mathquest_v1';
-const blank=()=>({profile:null,stars:0,earned:0,streak:{n:0,last:''},levels:{tables:0,sums:0,pl:0},recent:{tables:[],sums:[],pl:[]},log:[],mistakes:[],cards:[],daily:{date:'',done:false},sessions:[],badges:[],dad:{win:0,lose:0,tie:0},pin:'1234',muted:false});
+const blank=()=>({profile:null,stars:0,earned:0,streak:{n:0,last:''},levels:{tables:0,sums:0,pl:0},recent:{tables:[],sums:[],pl:[]},log:[],mistakes:[],cards:[],daily:{date:'',done:false},sessions:[],badges:[],dad:{win:0,lose:0,tie:0},pin:'1234',muted:false,tgroups:1,facts:{},geo:{stamps:{},st:{},india:0}});
 let S;try{S=Object.assign(blank(),JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){S=blank()}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
@@ -124,7 +131,7 @@ const R=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
 const pick=a=>a[Math.floor(Math.random()*a.length)];
 const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 const LV=['Beginner','Intermediate','Advanced'];
-const TOP={tables:'Times tables',sums:'Mental sums',pl:'Profit & Loss'};
+const TOP={tables:'Times tables',sums:'Mental sums',pl:'Profit & Loss',geo:'World & India'};
 const $=s=>document.querySelector(s);
 const app=$('#app');
 
@@ -142,10 +149,11 @@ function tick(){fc.clearRect(0,0,fx.width,fx.height);parts=parts.filter(p=>p.lif
 const TRICK={2:'Times 2 is just doubling. 2 × 8 → 8 + 8 = 16.',3:'Times 3 = double it, then add one more. 3 × 7 → 14 + 7 = 21.',4:'Times 4 = double, then double again. 4 × 7 → 14 → 28.',5:'Times 5 = times 10, then halve. 5 × 8 → 80 → 40.',6:'Times 6 = times 5, plus one more. 6 × 7 → 35 + 7 = 42.',7:'Times 7 = times 5 plus times 2. 7 × 8 → 40 + 16 = 56.',8:'Times 8 = double three times. 8 × 6 → 12 → 24 → 48.',9:'Times 9 = times 10, minus one lot. 9 × 7 → 70 − 7 = 63. Finger trick: hold up 10 fingers, fold down finger 7 — 6 fingers left, 3 right → 63!',10:'Times 10 = add a zero. 10 × 7 = 70.',11:'For 11 × a two-digit number, add the digits and put the sum in the middle: 11 × 23 → 2 (2+3) 3 = 253.',12:'Times 12 = times 10 plus times 2. 12 × 7 → 70 + 14 = 84.'};
 const trickFor=a=>TRICK[a]||('Split it! '+a+' × n = 10 × n + '+(a-10)+' × n. Big numbers become two easy ones.');
 function splitSteps(a,b){const p=a*b;if(b<=5||a<=5)return[`${a} × ${b} means ${b} lots of ${a}.`,`Count in ${a}s: ${Array.from({length:Math.min(b,6)},(_, i)=>a*(i+1)).join(', ')}${b>6?' …':''}`,`${a} × ${b} = ${p}`];const x=5,y=b-5;return[`Split ${b} into ${x} + ${y}.`,`${a} × ${x} = ${a*x}`,`${a} × ${y} = ${a*y}`,`${a*x} + ${a*y} = ${p}`]}
-function genTables(L,tag){let a,b;if(tag&&tag.startsWith('t')){a=+tag.slice(1)}
- if(L===0){a=a||R(2,10);b=R(1,10)}else if(L===1){a=a||R(3,12);b=R(2,12)}else{a=a||R(6,20);b=R(3,15)}
+function genTables(L,tag){let a,b;if(tag&&tag.startsWith('t')){const p=tag.slice(1).split('x');a=+p[0];if(p[1])b=+p[1]}
+ if(!a&&L<2){const hf=hardFacts();if(hf.length&&Math.random()<.6)[a,b]=pick(hf);else a=pick(pool())}
+ if(L===0){b=b||R(1,10)}else if(L===1){b=b||R(2,12)}else{a=a||R(6,20);b=b||R(3,15)}
  const p=a*b,missing=L===2&&Math.random()<.4;
- return{topic:'tables',level:L,tag:'t'+a,text:missing?`${a} × ? = ${p}`:`${a} × ${b}`,answer:missing?b:p,sub:missing?'Find the missing number':'Times tables',steps:missing?[`We need ${a} × ? = ${p}.`,`Ask: how many ${a}s make ${p}?`,`${p} ÷ ${a} = ${b}`,`Check: ${a} × ${b} = ${p}`]:splitSteps(a,b),trick:trickFor(a)}}
+ return{topic:'tables',level:L,fa:a,fb:b,tag:'t'+a,text:missing?`${a} × ? = ${p}`:`${a} × ${b}`,answer:missing?b:p,sub:missing?'Find the missing number':'Times tables',steps:missing?[`We need ${a} × ? = ${p}.`,`Ask: how many ${a}s make ${p}?`,`${p} ÷ ${a} = ${b}`,`Check: ${a} × ${b} = ${p}`]:splitSteps(a,b),trick:trickFor(a)}}
 function genSums(L,tag){const n=L===0?3:L===1?4:5;let nums=[];for(let i=0;i<n;i++)nums.push(L===0?R(1,9):(L===1?(i<2?R(11,35):R(2,9)):R(5,60)));
  let ops=nums.map((_,i)=>i===0?'+':(L===2&&Math.random()<.35?'−':'+'));let tot=0,run=[];nums.forEach((x,i)=>{tot+=ops[i]==='−'?-x:x;run.push(tot)});
  if(tot<=0){ops=ops.map(()=>'+');tot=0;run=[];nums.forEach(x=>{tot+=x;run.push(tot)})}
@@ -201,7 +209,7 @@ const CARDS=[
 ['maths','🍕','A pizza with radius z and thickness a has volume pi·z·z·a — it literally spells "pizza"!','']];
 const CATS={space:'Space',earth:'Earth',science:'Science',body:'Human body',animals:'Animals',tech:'Technology',maths:'Maths magic'};
 const SHOP=[[0,'🍋','Lemonade Stall'],[40,'🥨','Snack Kiosk'],[120,'🏪','Corner Shop'],[260,'🛒','Supermarket'],[480,'🏬','Department Store'],[800,'🏙️','Mega Mall']];
-const BADGES=[['first','🌱','First correct answer'],['perfect','💯','Perfect 10/10'],['streak3','🔥','3-day streak'],['streak7','🌟','7-day streak'],['lv-tables','✖️','Tables level up'],['lv-sums','➕','Sums level up'],['lv-pl','💰','Shop level up'],['dad','🏆','Beat Dad'],['s100','⭐','100 stars'],['cards10','🃏','10 Discovery cards'],['shop3','🏪','Opened a Corner Shop'],['mall','🏙️','Built the Mall']];
+const BADGES=[['first','🌱','First correct answer'],['perfect','💯','Perfect 10/10'],['streak3','🔥','3-day streak'],['streak7','🌟','7-day streak'],['lv-tables','✖️','Tables level up'],['lv-sums','➕','Sums level up'],['lv-pl','💰','Shop level up'],['dad','🏆','Beat Dad'],['s100','⭐','100 stars'],['cards10','🃏','10 Discovery cards'],['shop3','🏪','Opened a Corner Shop'],['mall','🏙️','Built the Mall'],['unlock','🔓','Unlocked new tables'],['week5','📅','5 days in one week'],['geo10','🛂','10 passport stamps'],['geoall','🌍','Stamps on every continent'],['india','🗺️','10 India Explorer answers']];
 const AVAS=['🦊','🐼','🦄','🐯','🐧','🐙','🦉','🐬','🐱','🦋'];
 const THEMES=[['galaxy','Galaxy'],['ocean','Ocean'],['sunset','Sunset'],['neon','Neon']];
 const CHEER_OK=['Nice one!','You\'re on fire!','Sharp brain!','Smooth!','Boom — got it!','That was quick!'];
@@ -215,11 +223,179 @@ function overlay(html,done){const o=document.createElement('div');o.className='o
 function shopStage(){let s=0;SHOP.forEach((x,i)=>{if(S.earned>=x[0])s=i});return s}
 function addStars(n){const before=shopStage();S.stars+=n;S.earned+=n;if(S.earned>=100)award('s100');const after=shopStage();if(after>=2)award('shop3');if(after>=5)award('mall');return after>before?after:-1}
 function streakTouch(){const t=today();if(S.streak.last===t)return;const y=new Date();y.setDate(y.getDate()-1);S.streak.n=S.streak.last===dayKey(y)?S.streak.n+1:1;S.streak.last=t;if(S.streak.n>=3)award('streak3');if(S.streak.n>=7)award('streak7')}
-function record(q,ok,ms){S.log.push({d:today(),ts:Date.now(),topic:q.topic,tag:q.tag,ok,ms,L:q.level});if(S.log.length>3000)S.log=S.log.slice(-3000);
+function record(q,ok,ms){if(q.topic==='tables'&&q.fa){const k=fk(q.fa,q.fb),f=S.facts[k]||(S.facts[k]={n:0,ok:0});f.n++;if(ok)f.ok++;f.lastOk=ok;f.lastFast=ok&&ms<3000;checkUnlock()}
+ S.log.push({d:today(),ts:Date.now(),topic:q.topic,tag:q.tag,ok,ms,L:q.level});if(S.log.length>3000)S.log=S.log.slice(-3000);
  const r=S.recent[q.topic];r.push(ok);if(r.length>10)r.shift();
  if(!ok&&!S.mistakes.some(m=>m.tag===q.tag&&m.topic===q.topic))S.mistakes.push({topic:q.topic,tag:q.tag,L:q.level});
  if(ok){const i=S.mistakes.findIndex(m=>m.tag===q.tag&&m.topic===q.topic);if(i>-1)S.mistakes.splice(i,1);award('first')}
  if(r.length>=10&&r.filter(Boolean).length>=8&&S.levels[q.topic]<2){S.levels[q.topic]++;S.recent[q.topic]=[];award('lv-'+q.topic);return true}return false}
+
+/* ---------- world explorer data ---------- */
+// name, flag, capital, continent, area km², languages, money, land neighbours, famous people, fun fact
+const C=[
+['India','🇮🇳','New Delhi','Asia',3287263,['Hindi','English'],'Indian rupee (₹)',['Pakistan','China','Nepal','Bhutan','Bangladesh','Myanmar'],[['Virat Kohli','cricket superstar'],['Neeraj Chopra','Olympic javelin gold medallist'],['A. P. J. Abdul Kalam','rocket scientist and former President']],'India\'s Constitution recognises 22 languages, and the country has more people than any other.'],
+['South Africa','🇿🇦','Pretoria','Africa',1221037,['Zulu','Xhosa','Afrikaans','English'],'South African rand (R)',['Namibia','Botswana','Zimbabwe','Mozambique','Eswatini','Lesotho'],[['Nelson Mandela','freedom fighter, first Black president, Nobel Peace Prize'],['AB de Villiers','cricketer, "Mr 360"'],['Trevor Noah','comedian and TV host']],'South Africa has three capital cities (Pretoria, Cape Town, Bloemfontein), and the whole country of Lesotho sits inside it.'],
+['United States','🇺🇸','Washington, D.C.','North America',9833520,['English'],'US dollar ($)',['Canada','Mexico'],[['Taylor Swift','singer-songwriter'],['Simone Biles','gymnast with the most world titles ever'],['Stephen Curry','basketball star']],'The US has 50 states. It bought Alaska from Russia in 1867 for about 2 cents an acre.'],
+['Canada','🇨🇦','Ottawa','North America',9984670,['English','French'],'Canadian dollar ($)',['United States'],[['Justin Bieber','singer'],['The Weeknd','singer'],['Shawn Mendes','singer']],'Canada has the longest coastline of any country in the world.'],
+['Mexico','🇲🇽','Mexico City','North America',1964375,['Spanish'],'Mexican peso ($)',['United States','Guatemala','Belize'],[['Frida Kahlo','painter'],['Sergio "Checo" Pérez','Formula 1 driver']],'Chocolate, chillies and corn were first grown in Mexico and spread to the rest of the world.'],
+['Jamaica','🇯🇲','Kingston','North America',10991,['English'],'Jamaican dollar ($)',[],[['Usain Bolt','fastest sprinter ever (100 m in 9.58 s)'],['Bob Marley','reggae music legend']],'Jamaica is the home of reggae music.'],
+['Barbados','🇧🇧','Bridgetown','North America',430,['English'],'Barbadian dollar ($)',[],[['Rihanna','singer and businesswoman']],'Barbados became a republic in 2021 and made Rihanna a National Hero.'],
+['Brazil','🇧🇷','Brasília','South America',8515767,['Portuguese'],'Brazilian real (R$)',['Argentina','Uruguay','Paraguay','Bolivia','Peru','Colombia','Venezuela','Guyana','Suriname'],[['Pelé','football legend, 3 World Cups'],['Neymar','footballer']],'Brazil has won the football World Cup 5 times — more than any other country — and holds most of the Amazon rainforest.'],
+['Argentina','🇦🇷','Buenos Aires','South America',2780400,['Spanish'],'Argentine peso ($)',['Chile','Bolivia','Paraguay','Brazil','Uruguay'],[['Lionel Messi','footballer, 2022 World Cup winner'],['Pope Francis','first pope from the Americas']],'Aconcagua in Argentina is the highest mountain outside Asia.'],
+['Chile','🇨🇱','Santiago','South America',756102,['Spanish'],'Chilean peso ($)',['Peru','Bolivia','Argentina'],[['Pablo Neruda','poet, Nobel Prize winner']],'Chile is about 4,300 km long but only about 175 km wide on average. Its Atacama Desert is one of the driest places on Earth.'],
+['Colombia','🇨🇴','Bogotá','South America',1141748,['Spanish'],'Colombian peso ($)',['Panama','Venezuela','Brazil','Peru','Ecuador'],[['Shakira','singer']],'Colombia has more kinds of birds than any other country.'],
+['Peru','🇵🇪','Lima','South America',1285216,['Spanish','Quechua'],'Peruvian sol (S/)',['Ecuador','Colombia','Brazil','Bolivia','Chile'],[],'Machu Picchu, the Inca city in the clouds, is in Peru. Potatoes were first grown here too.'],
+['United Kingdom','🇬🇧','London','Europe',242495,['English'],'Pound sterling (£)',['Ireland'],[['Ed Sheeran','singer-songwriter'],['Lewis Hamilton','7-time Formula 1 champion'],['J. K. Rowling','author of Harry Potter']],'The UK is made of four countries: England, Scotland, Wales and Northern Ireland.'],
+['France','🇫🇷','Paris','Europe',551695,['French'],'Euro (€)',['Belgium','Luxembourg','Germany','Switzerland','Italy','Monaco','Spain','Andorra'],[['Kylian Mbappé','footballer'],['Coco Chanel','fashion designer']],'France is the most visited country in the world.'],
+['Germany','🇩🇪','Berlin','Europe',357588,['German'],'Euro (€)',['Denmark','Poland','Czechia','Austria','Switzerland','France','Luxembourg','Belgium','Netherlands'],[['Albert Einstein','scientist (E = mc²)'],['Sebastian Vettel','4-time Formula 1 champion']],'Germany borders 9 countries, more than almost any other country in Europe.'],
+['Italy','🇮🇹','Rome','Europe',301340,['Italian'],'Euro (€)',['France','Switzerland','Austria','Slovenia','San Marino','Vatican City'],[['Leonardo da Vinci','painted the Mona Lisa'],['Galileo Galilei','astronomer']],'The world\'s smallest country, Vatican City, is inside Rome. Pizza was born in Naples.'],
+['Spain','🇪🇸','Madrid','Europe',505990,['Spanish'],'Euro (€)',['Portugal','France','Andorra'],[['Rafael Nadal','tennis legend, 14 French Open titles'],['Lamine Yamal','teen football star']],'Every August, the town of Buñol holds La Tomatina — a giant tomato fight.'],
+['Portugal','🇵🇹','Lisbon','Europe',92212,['Portuguese'],'Euro (€)',['Spain'],[['Cristiano Ronaldo','footballer, all-time top international scorer']],'Portugal\'s border with Spain is one of the oldest in Europe — almost unchanged since 1297.'],
+['Netherlands','🇳🇱','Amsterdam','Europe',41850,['Dutch'],'Euro (€)',['Germany','Belgium'],[['Max Verstappen','Formula 1 champion'],['Vincent van Gogh','painter of The Starry Night']],'About a quarter of the Netherlands is below sea level, and there are more bicycles than people.'],
+['Switzerland','🇨🇭','Bern','Europe',41285,['German','French','Italian','Romansh'],'Swiss franc (CHF)',['Germany','France','Italy','Austria','Liechtenstein'],[['Roger Federer','tennis legend, 20 Grand Slams']],'Switzerland\'s flag is square — only Vatican City has a square flag too.'],
+['Norway','🇳🇴','Oslo','Europe',385207,['Norwegian'],'Norwegian krone (kr)',['Sweden','Finland','Russia'],[['Erling Haaland','goal-scoring football striker'],['Magnus Carlsen','chess world champion']],'In northern Norway the sun doesn\'t set for weeks in summer — the "midnight sun".'],
+['Sweden','🇸🇪','Stockholm','Europe',450295,['Swedish'],'Swedish krona (kr)',['Norway','Finland'],[['Alfred Nobel','founded the Nobel Prizes'],['ABBA','pop band']],'Sweden has an ice hotel that is rebuilt from river ice every winter.'],
+['Poland','🇵🇱','Warsaw','Europe',312696,['Polish'],'Polish złoty (zł)',['Germany','Czechia','Slovakia','Ukraine','Belarus','Lithuania','Russia'],[['Marie Curie','scientist, first woman to win a Nobel Prize — and won two'],['Robert Lewandowski','footballer']],'Marie Curie was born in Warsaw and named the element polonium after Poland.'],
+['Greece','🇬🇷','Athens','Europe',131957,['Greek'],'Euro (€)',['Albania','North Macedonia','Bulgaria','Turkey'],[['Giannis Antetokounmpo','basketball star, "the Greek Freak"']],'The Olympic Games began in Greece nearly 2,800 years ago.'],
+['Iceland','🇮🇸','Reykjavík','Europe',103000,['Icelandic'],'Icelandic króna (kr)',[],[],'Iceland has volcanoes and glaciers side by side — and almost no mosquitoes.'],
+['Russia','🇷🇺','Moscow','Europe & Asia',17098246,['Russian'],'Russian rouble (₽)',['Norway','Finland','Estonia','Latvia','Belarus','Ukraine','Georgia','Azerbaijan','Kazakhstan','China','Mongolia','North Korea'],[['Yuri Gagarin','first person in space (1961)'],['Dmitri Mendeleev','created the periodic table']],'Russia is the biggest country in the world and spans 11 time zones.'],
+['Turkey','🇹🇷','Ankara','Europe & Asia',783562,['Turkish'],'Turkish lira (₺)',['Greece','Bulgaria','Georgia','Armenia','Azerbaijan','Iran','Iraq','Syria'],[],'Its biggest city, Istanbul, sits on two continents — but the capital is Ankara.'],
+['Egypt','🇪🇬','Cairo','Africa',1002450,['Arabic'],'Egyptian pound (£)',['Libya','Sudan','Israel'],[['Mohamed Salah','footballer, "the Egyptian King"']],'The Great Pyramid of Giza is the only one of the Seven Wonders of the Ancient World still standing.'],
+['Kenya','🇰🇪','Nairobi','Africa',580367,['Swahili','English'],'Kenyan shilling (KSh)',['Ethiopia','Somalia','South Sudan','Uganda','Tanzania'],[['Eliud Kipchoge','first person to run a marathon in under 2 hours']],'Every year over a million wildebeest cross between Kenya and Tanzania in the Great Migration.'],
+['Nigeria','🇳🇬','Abuja','Africa',923768,['English','Hausa','Yoruba','Igbo'],'Nigerian naira (₦)',['Benin','Niger','Chad','Cameroon'],[['Burna Boy','Afrobeats singer'],['Chimamanda Ngozi Adichie','author']],'Nigeria\'s film industry, Nollywood, makes more films each year than Hollywood.'],
+['Morocco','🇲🇦','Rabat','Africa',446550,['Arabic','Berber'],'Moroccan dirham (DH)',['Algeria'],[['Achraf Hakimi','footballer']],'In 2022 Morocco became the first African team to reach a football World Cup semi-final.'],
+['Ethiopia','🇪🇹','Addis Ababa','Africa',1104300,['Amharic'],'Ethiopian birr (Br)',['Eritrea','Djibouti','Somalia','Kenya','South Sudan','Sudan'],[['Haile Gebrselassie','long-distance running legend']],'Coffee was first discovered in Ethiopia, and the country uses its own calendar with 13 months.'],
+['China','🇨🇳','Beijing','Asia',9596961,['Mandarin Chinese'],'Chinese yuan (¥)',['India','Nepal','Bhutan','Pakistan','Afghanistan','Mongolia','Russia','North Korea','Vietnam','Laos','Myanmar','Kazakhstan'],[['Yao Ming','basketball star'],['Confucius','ancient philosopher']],'China is about as wide as the US but uses just one time zone.'],
+['Japan','🇯🇵','Tokyo','Asia',377975,['Japanese'],'Japanese yen (¥)',[],[['Shohei Ohtani','baseball superstar'],['Hayao Miyazaki','Studio Ghibli animator (Spirited Away)']],'Japan is made of over 14,000 islands, and its bullet trains are famous for being on time to the second.'],
+['South Korea','🇰🇷','Seoul','Asia',100210,['Korean'],'South Korean won (₩)',['North Korea'],[['BTS','K-pop band'],['Son Heung-min','footballer']],'The Korean alphabet, Hangul, was invented by a king in 1443 so everyone could learn to read.'],
+['Nepal','🇳🇵','Kathmandu','Asia',147516,['Nepali'],'Nepalese rupee (Rs)',['India','China'],[['Tenzing Norgay','first to climb Mount Everest (with Edmund Hillary, 1953)']],'Nepal\'s flag is the only national flag that isn\'t a rectangle.'],
+['Bhutan','🇧🇹','Thimphu','Asia',38394,['Dzongkha'],'Bhutanese ngultrum (Nu)',['India','China'],[],'Bhutan measures "Gross National Happiness", and its forests absorb more carbon than the country produces.'],
+['Bangladesh','🇧🇩','Dhaka','Asia',148460,['Bengali'],'Bangladeshi taka (৳)',['India','Myanmar'],[['Shakib Al Hasan','cricketer'],['Muhammad Yunus','Nobel Peace Prize, pioneer of small loans']],'The Sundarbans, home of the Bengal tiger, is the world\'s largest mangrove forest — shared with India.'],
+['Pakistan','🇵🇰','Islamabad','Asia',881913,['Urdu','English'],'Pakistani rupee (Rs)',['India','China','Afghanistan','Iran'],[['Malala Yousafzai','youngest ever Nobel Prize winner, at 17'],['Babar Azam','cricketer']],'K2, the world\'s second-highest mountain, is on the Pakistan–China border.'],
+['Sri Lanka','🇱🇰','Sri Jayawardenepura Kotte','Asia',65610,['Sinhala','Tamil'],'Sri Lankan rupee (Rs)',[],[['Muttiah Muralitharan','most wickets in Test cricket history']],'Many people think the capital is Colombo — that\'s the biggest city, but the official capital is Sri Jayawardenepura Kotte.'],
+['Maldives','🇲🇻','Malé','Asia',300,['Dhivehi'],'Maldivian rufiyaa (Rf)',[],[],'The Maldives is the world\'s lowest country — on average just about 1.5 m above sea level.'],
+['Thailand','🇹🇭','Bangkok','Asia',513120,['Thai'],'Thai baht (฿)',['Myanmar','Laos','Cambodia','Malaysia'],[],'Bangkok\'s full ceremonial name is one of the longest city names in the world.'],
+['Singapore','🇸🇬','Singapore','Asia',734,['English','Malay','Mandarin Chinese','Tamil'],'Singapore dollar ($)',[],[],'Singapore is a city, an island and a country all at once — and selling chewing gum there is banned.'],
+['United Arab Emirates','🇦🇪','Abu Dhabi','Asia',83600,['Arabic'],'UAE dirham (AED)',['Saudi Arabia','Oman'],[],'The Burj Khalifa in Dubai is the tallest building in the world, at 828 m. Many people guess Dubai is the capital — it\'s Abu Dhabi.'],
+['Saudi Arabia','🇸🇦','Riyadh','Asia',2149690,['Arabic'],'Saudi riyal (SR)',['Jordan','Iraq','Kuwait','Qatar','United Arab Emirates','Oman','Yemen'],[],'Saudi Arabia is one of the biggest countries in the world with no permanent rivers.'],
+['Indonesia','🇮🇩','Jakarta','Asia',1904569,['Indonesian'],'Indonesian rupiah (Rp)',['Malaysia','Papua New Guinea','Timor-Leste'],[],'Indonesia has over 17,000 islands and is home to the Komodo dragon. It is building a new capital, Nusantara.'],
+['Australia','🇦🇺','Canberra','Oceania',7692024,['English'],'Australian dollar ($)',[],[['Pat Cummins','cricket captain'],['Ash Barty','tennis world number 1']],'Most people guess Sydney, but the capital is Canberra. Australia has over 10,000 beaches.'],
+['New Zealand','🇳🇿','Wellington','Oceania',268021,['English','Māori'],'New Zealand dollar ($)',[],[['Edmund Hillary','first to climb Mount Everest (with Tenzing Norgay)'],['Kane Williamson','cricketer']],'New Zealand has more sheep than people, and The Lord of the Rings was filmed there.']];
+const CONT=['Asia','Africa','Europe','North America','South America','Oceania'];
+// state, capital, main language, fact, famous for (short)
+const ST=[
+['Andhra Pradesh','Amaravati','Telugu','Home of the Tirupati temple, one of the most visited in the world.','the Tirupati temple'],
+['Arunachal Pradesh','Itanagar','','The first place in India to see the sunrise each morning.','India\'s first sunrise'],
+['Assam','Dispur','Assamese','Grows more tea than almost anywhere, and Kaziranga is home to the one-horned rhino.','one-horned rhinos and tea gardens'],
+['Bihar','Patna','Hindi','Nalanda, one of the world\'s first universities, was here 1,600 years ago.','ancient Nalanda University'],
+['Chhattisgarh','Raipur','Hindi','Chitrakote Falls is called the "Niagara of India".','Chitrakote Falls'],
+['Goa','Panaji','Konkani','India\'s smallest state by area, famous for its beaches.','beaches and being the smallest state'],
+['Gujarat','Gandhinagar','Gujarati','Gir forest is the only home of the Asiatic lion, and the Statue of Unity is the world\'s tallest statue.','Asiatic lions and the Statue of Unity'],
+['Haryana','Chandigarh','Hindi','Home state of Olympic champion Neeraj Chopra and many top wrestlers and boxers.','producing Olympic medallists'],
+['Himachal Pradesh','Shimla','Hindi','Known for snowy mountains, paragliding at Bir Billing and juicy apples.','apple orchards and snowy mountains'],
+['Jharkhand','Ranchi','Hindi','MS Dhoni\'s hometown, Ranchi, is here — and the state is rich in minerals.','MS Dhoni\'s hometown'],
+['Karnataka','Bengaluru','Kannada','Bengaluru is India\'s "Silicon Valley", and Mysuru has a stunning palace.','being India\'s Silicon Valley'],
+['Kerala','Thiruvananthapuram','Malayalam','Famous for houseboats on the backwaters and the highest literacy in India.','backwaters and houseboats'],
+['Madhya Pradesh','Bhopal','Hindi','Called the "heart of India", with the most tigers of any state.','having the most tigers'],
+['Maharashtra','Mumbai','Marathi','Mumbai is the home of Bollywood — and vada pav.','Bollywood'],
+['Manipur','Imphal','Meitei (Manipuri)','Loktak Lake has floating islands, and boxer Mary Kom is from here.','Loktak floating lake'],
+['Meghalaya','Shillong','Khasi','Has living bridges made from tree roots, and some of the wettest places on Earth.','living root bridges'],
+['Mizoram','Aizawl','Mizo','A green hilly state where bamboo covers much of the land.','bamboo forests'],
+['Nagaland','Kohima','','The Hornbill Festival celebrates the culture of its many Naga tribes.','the Hornbill Festival'],
+['Odisha','Bhubaneswar','Odia','The Konark Sun Temple is shaped like a giant chariot, and Puri hosts the Rath Yatra.','the Konark Sun Temple'],
+['Punjab','Chandigarh','Punjabi','The Golden Temple in Amritsar serves free meals to about 1 lakh people a day.','the Golden Temple'],
+['Rajasthan','Jaipur','Hindi','India\'s largest state by area, with the Thar Desert and amazing forts.','being the largest state and the Thar Desert'],
+['Sikkim','Gangtok','Nepali','India\'s first fully organic state, under Kanchenjunga, India\'s highest peak.','being India\'s first organic state'],
+['Tamil Nadu','Chennai','Tamil','Famous for grand temples, Bharatanatyam dance, and idli and dosa.','Bharatanatyam and grand temples'],
+['Telangana','Hyderabad','Telugu','India\'s newest state (2014), famous for the Charminar and biryani.','the Charminar'],
+['Tripura','Agartala','Bengali','The Ujjayanta Palace in Agartala was once a royal home.','Ujjayanta Palace'],
+['Uttar Pradesh','Lucknow','Hindi','Home of the Taj Mahal, and the state with the most people.','the Taj Mahal'],
+['Uttarakhand','Dehradun','Hindi','Jim Corbett is India\'s oldest national park, and the Ganga begins here.','Jim Corbett National Park'],
+['West Bengal','Kolkata','Bengali','Famous for Durga Puja, rosogolla, and Nobel poet Rabindranath Tagore.','Durga Puja and rosogolla']];
+const GM={flag:['🏳️','Flag Frenzy','Name the country from its flag'],capital:['🏛️','Capital Clash','Capitals — watch the tricky ones!'],border:['🗺️','Next-door Neighbours','Who shares a border with who'],money:['💰','Money & Languages','What they pay with and speak'],size:['📏','Bigger or Smaller?','Compare countries — and with India'],famous:['🌟','Famous Faces','Stars, athletes and legends'],india:['🇮🇳','India Explorer','States, capitals and what they\'re famous for'],mix:['✈️','World Tour','A mix of everything']};
+const IN_AREA=3287263;
+function opts4(ans,pool){const s=new Set([ans]);for(const x of shuffle(pool.slice())){if(s.size>=4)break;if(x)s.add(x)}return shuffle([...s])}
+function gq(mode){
+ if(mode==='mix')mode=pick(['flag','capital','border','money','size','famous','india']);
+ const i=R(0,C.length-1),c=C[i];
+ if(mode==='flag')return{mode,ci:i,big:c[1],huge:true,prompt:'Which country has this flag?',answer:c[0],options:opts4(c[0],C.map(x=>x[0]))};
+ if(mode==='capital')return{mode,ci:i,big:c[1],prompt:`What is the capital of ${c[0]}?`,answer:c[2],options:opts4(c[2],C.map(x=>x[2]))};
+ if(mode==='border'){const j=pick(C.map((x,k)=>k).filter(k=>C[k][7].length)),d=C[j],ans=pick(d[7]);const far=C.filter(x=>x[0]!==d[0]&&!d[7].includes(x[0]));const near=far.filter(x=>x[3]===d[3]).map(x=>x[0]);return{mode,ci:j,big:d[1],prompt:`Which country shares a border with ${d[0]}?`,answer:ans,options:opts4(ans,near.length>=3?near:far.map(x=>x[0]))}}
+ if(mode==='money'){if(Math.random()<.5)return{mode,ci:i,big:c[1],prompt:`Which money do people use in ${c[0]}?`,answer:c[6],options:opts4(c[6],C.map(x=>x[6]))};
+  return{mode,ci:i,big:c[1],prompt:`Which language is widely spoken in ${c[0]}?`,answer:c[5][0],options:opts4(c[5][0],C.map(x=>x[5][0]).filter(l=>!c[5].includes(l)))}}
+ if(mode==='size'){let j;do{j=R(0,C.length-1)}while(j===i||Math.max(c[4],C[j][4])/Math.min(c[4],C[j][4])<1.3);const b=c[4]>C[j][4]?c:C[j];return{mode,ci:i,cj:j,big:c[1]+' 🆚 '+C[j][1],prompt:`Which is bigger: ${c[0]} or ${C[j][0]}?`,answer:b[0],options:shuffle([c[0],C[j][0]])}}
+ if(mode==='famous'){const j=pick(C.map((x,k)=>k).filter(k=>C[k][8].length)),d=C[j],p=pick(d[8]);return{mode,ci:j,big:'🌟',prompt:`${p[0]} (${p[1]}) is from which country?`,answer:d[0],options:opts4(d[0],C.map(x=>x[0]))}}
+ const k=R(0,ST.length-1),s=ST[k];let t=pick(['cap','lang','fam']);if(t==='lang'&&!s[2])t='cap';
+ if(t==='cap')return{mode:'india',si:k,big:'🇮🇳',prompt:`What is the capital of ${s[0]}?`,answer:s[1],options:opts4(s[1],ST.map(x=>x[1]))};
+ if(t==='lang')return{mode:'india',si:k,big:'🇮🇳',prompt:`Which language do most people speak in ${s[0]}?`,answer:s[2],options:opts4(s[2],ST.map(x=>x[2]))};
+ return{mode:'india',si:k,big:'🇮🇳',prompt:`Which state is famous for ${s[4]}?`,answer:s[0],options:opts4(s[0],ST.map(x=>x[0]))}}
+const inr=n=>n.toLocaleString('en-IN');
+function sizeTxt(c){if(c[0]==='India')return`${inr(c[4])} km² — the 7th biggest country in the world`;const r=c[4]/IN_AREA;if(r>=1.25)return`${inr(c[4])} km² — about ${r.toFixed(1)} times the size of India`;if(r>=.8)return`${inr(c[4])} km² — about the same size as India`;const v=IN_AREA/c[4];return`${inr(c[4])} km² — India is about ${v<10?v.toFixed(1):inr(Math.round(v))} times bigger`}
+function ccard(i){const c=C[i];return`<div class="card cc"><div class="row"><span style="font-size:56px;line-height:1">${c[1]}</span><div><h2 style="font-size:27px">${esc(c[0])}</h2><span class="lvl">${esc(c[3])}</span>${stampOf(c[0])>=3?' <span class="lvl" style="background:var(--c);color:#1d1230">🛂 Stamped</span>':''}</div></div>
+ <dl><dt>🏛️ Capital</dt><dd>${esc(c[2])}</dd><dt>🗺️ Neighbours</dt><dd>${c[7].length?esc(c[7].join(', ')):'None by land — surrounded by sea'}</dd><dt>📏 Size</dt><dd>${esc(sizeTxt(c))}</dd><dt>🗣️ Language</dt><dd>${esc(c[5].join(', '))}</dd><dt>💰 Money</dt><dd>${esc(c[6])}</dd>
+ ${c[8].length?`<dt>🌟 Famous</dt><dd>${c[8].map(p=>`<b>${esc(p[0])}</b> — ${esc(p[1])}`).join('<br>')}</dd>`:''}</dl><div class="trick">💡 ${esc(c[9])}</div></div>`}
+function scard(k){const s=ST[k];return`<div class="card cc"><div class="row"><span style="font-size:48px;line-height:1">🇮🇳</span><div><h2 style="font-size:27px">${esc(s[0])}</h2><span class="lvl">Indian state</span></div></div><dl><dt>🏛️ Capital</dt><dd>${esc(s[1])}</dd>${s[2]?`<dt>🗣️ Language</dt><dd>${esc(s[2])}</dd>`:''}</dl><div class="trick">💡 ${esc(s[3])}</div></div>`}
+const stampOf=n=>(S.geo.stamps||{})[n]||0;
+const stampCount=()=>C.filter(c=>stampOf(c[0])>=3).length;
+
+function world(){const n=stampCount();
+ app.innerHTML=`<button class="back" id="bk">← Home</button><h2 style="font-size:34px">World Explorer 🌍</h2>
+ <button class="card row" id="pp" style="width:100%;margin:12px 0;text-align:left"><span style="font-size:40px">🛂</span><span class="grow"><b>My passport</b><br><small class="mute">${n} of ${C.length} countries stamped · get 3 right about a country to stamp it</small><div class="bar" style="margin-top:6px"><i style="width:${n/C.length*100}%"></i></div></span></button>
+ <div class="tiles">${Object.entries(GM).map(([k,v])=>`<button class="tile ${k==='mix'?'wide':''}" data-m="${k}"><span class="ic">${v[0]}</span><span><b>${v[1]}</b><br><small>${v[2]}</small></span></button>`).join('')}</div>`;
+ $('#bk').onclick=()=>go(home);$('#pp').onclick=()=>go(passport);
+ app.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>go(geoPlay,b.dataset.m))}
+
+function passport(f='All'){const list=C.map((c,i)=>[c,i]).filter(([c])=>f==='All'||f==='India'||c[3].includes(f));
+ app.innerHTML=`<button class="back" id="bk">← World Explorer</button><h2 style="font-size:32px">My passport 🛂</h2><p class="mute">Tap any flag to learn about that country. Coloured flags are stamped.</p>
+ <div class="chips" style="margin:10px 0">${['All',...CONT,'India'].map(x=>`<button class="chip ${x===f?'on':''}" data-f="${x}">${x==='India'?'🇮🇳 States':x}</button>`).join('')}</div>
+ ${f==='India'?`<div class="album">${ST.map((s,k)=>`<button class="dc ${(S.geo.st||{})[s[0]]?'':'lock'}" data-s="${k}"><div class="e">📍</div>${esc(s[0])}</button>`).join('')}</div>`:
+ `<div class="album">${list.map(([c,i])=>{const s=stampOf(c[0]);return`<button class="dc ${s>=3?'':'lock'}" data-c="${i}"><div class="e" style="font-size:36px">${c[1]}</div>${esc(c[0])}<div style="font-size:11px">${s>=3?'✅ stamped':'●'.repeat(s)+'○'.repeat(3-s)}</div></button>`}).join('')}</div>`}`;
+ $('#bk').onclick=()=>go(world);
+ app.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>passport(b.dataset.f));
+ app.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>overlay(ccard(+b.dataset.c)+'<button class="btn" id="ok">Close</button>'));
+ app.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>overlay(scard(+b.dataset.s)+'<button class="btn" id="ok">Close</button>'))}
+
+function geoPlay(mode){const qs=Array.from({length:10},()=>gq(mode));let i=0,score=0,gained=0,t0=Date.now(),qStart,done,newStamps=[];
+ function show(){done=false;const q=qs[i];qStart=Date.now();
+  app.innerHTML=`<div class="row"><button class="back" id="bk">✕</button><div class="grow bar"><i style="width:${i/qs.length*100}%"></i></div><span class="pill">${i+1}/${qs.length}</span></div>
+  <p class="mute" style="text-align:center;margin:8px 0 0">${GM[mode][1]}</p>
+  <div style="text-align:center;font-size:${q.huge?'110px':'60px'};line-height:1.15;margin-top:6px">${q.big}</div>
+  <p class="story" style="text-align:center;font-size:20px;margin:8px 0 0">${esc(q.prompt)}</p>
+  <div class="gopts">${q.options.map((o,k)=>`<button class="gopt" data-k="${k}">${esc(o)}</button>`).join('')}</div><div id="after"></div>`;
+  $('#bk').onclick=()=>go(world);
+  app.querySelectorAll('.gopt').forEach(b=>b.onclick=()=>answer(b))}
+ function answer(btn){if(done)return;done=true;const q=qs[i],ms=Date.now()-qStart,ok=q.options[+btn.dataset.k]===q.answer;
+  app.querySelectorAll('.gopt').forEach(b=>{b.disabled=true;if(q.options[+b.dataset.k]===q.answer)b.classList.add('ok')});
+  S.log.push({d:today(),ts:Date.now(),topic:'geo',tag:'geo-'+q.mode,ok,ms,L:0});if(S.log.length>3000)S.log=S.log.slice(-3000);
+  let stampMsg='';
+  if(ok){score++;const n=ms<6000?2:1;gained+=n;addStars(n);confetti(40);sGood();award('first');
+   if(q.ci!=null){const nm=C[q.ci][0];S.geo.stamps[nm]=(S.geo.stamps[nm]||0)+1;if(S.geo.stamps[nm]===3){newStamps.push(nm);stampMsg=`<div class="trick" style="text-align:center">🛂 New passport stamp: <b>${esc(nm)}</b> ${C[q.ci][1]}</div>`}}
+   if(q.si!=null){const nm=ST[q.si][0];S.geo.st[nm]=(S.geo.st[nm]||0)+1;S.geo.india=(S.geo.india||0)+1;if(S.geo.india>=10)award('india')}
+   if(stampCount()>=10)award('geo10');
+   const cs=new Set();C.forEach(c=>{if(stampOf(c[0])>=3)c[3].split(' & ').forEach(x=>cs.add(x))});if(CONT.every(x=>cs.has(x)))award('geoall')}
+  else{btn.classList.add('no');sSoft()}
+  save();
+  const card=q.si!=null?scard(q.si):q.mode==='size'?`<div class="card cc"><dl><dt>${C[q.ci][1]} ${esc(C[q.ci][0])}</dt><dd>${esc(sizeTxt(C[q.ci]))}</dd><dt>${C[q.cj][1]} ${esc(C[q.cj][0])}</dt><dd>${esc(sizeTxt(C[q.cj]))}</dd></dl></div>`:ccard(q.ci);
+  $('#after').innerHTML=`<div class="mascot"><div class="ava ${ok?'pop':''}">${S.profile.avatar}</div><div class="bubble">${ok?pick(CHEER_OK):'Not quite — it\'s '+esc(q.answer)+'. Learn more 👇'}</div></div>${stampMsg}${card}<button class="btn" id="nx" style="margin-top:12px">${i+1<qs.length?'Next':'See results'}</button>`;
+  $('#nx').onclick=()=>{i++;i<qs.length?show():finish()};
+  setTimeout(()=>$('#after')&&$('#after').scrollIntoView({behavior:'smooth',block:'start'}),250)}
+ function finish(){const secs=Math.round((Date.now()-t0)/1000);S.sessions.push({d:today(),ts:Date.now(),mode:GM[mode][1],score,total:qs.length,secs});if(S.sessions.length>300)S.sessions.shift();if(weekDays()>=5)award('week5');save();
+  app.innerHTML=`<div class="stack" style="text-align:center;padding-top:20px"><div class="big">${score>=8?'🏆':score>=5?'✈️':'🌱'}</div><h1 style="font-size:38px">${score>=8?'World class!':score>=5?'Great trip!':'Every trip teaches you something!'}</h1>
+  <div class="stat"><div><b>${score}/${qs.length}</b><small>correct</small></div><div><b>+${gained}</b><small>stars</small></div><div><b>${stampCount()}</b><small>stamps</small></div></div>
+  ${newStamps.length?`<div class="card"><b>New stamps:</b> ${newStamps.map(n=>C.find(c=>c[0]===n)[1]+' '+esc(n)).join(', ')}</div>`:''}
+  <button class="btn warm" id="ag">Play again</button><button class="btn alt" id="pp">My passport</button><button class="btn alt" id="hm">Home</button></div>`;
+  confetti(score>=5?110:40);sWin();$('#ag').onclick=()=>go(geoPlay,mode);$('#pp').onclick=()=>go(passport);$('#hm').onclick=()=>go(home);flushBadges()}
+ show()}
+
+/* ---------- maths v1.1 helpers ---------- */
+const TG=[[2,3,5,10],[4,11],[9,6],[7,8,12]];
+const pool=()=>TG.slice(0,S.tgroups||1).flat();
+const fk=(a,b)=>a+'x'+b;
+const mastered=f=>!!(f&&f.ok>=2&&f.lastOk&&f.lastFast);
+function hardFacts(){const out=[];pool().forEach(a=>{for(let b=1;b<=10;b++){const f=S.facts[fk(a,b)];if(f&&f.n)out.push([a,b,f.ok/f.n+(f.lastFast?.3:0)+(f.lastOk?.2:0)])}});return out.filter(x=>x[2]<1.4).sort((x,y)=>x[2]-y[2]).slice(0,5)}
+let unlockMsg='';
+function checkUnlock(){const g=S.tgroups||1;if(g>=TG.length)return;let m=0,t=0;pool().forEach(a=>{for(let b=1;b<=10;b++){t++;if(mastered(S.facts[fk(a,b)]))m++}});if(m/t>=.65){S.tgroups=g+1;unlockMsg=TG[g].join(' & ');award('unlock')}}
+function weekDays(){const d=new Date(),dow=(d.getDay()+6)%7,keys=new Set();for(let k=0;k<=dow;k++){const x=new Date();x.setDate(x.getDate()-k);keys.add(dayKey(x))}return new Set(S.log.filter(l=>keys.has(l.d)).map(l=>l.d)).size}
 
 /* ---------- screens ---------- */
 function setTheme(){document.body.className='t-'+(S.profile?S.profile.theme:'galaxy')}
@@ -239,7 +415,7 @@ function onboard(step=0,draft={name:'',avatar:'🦊',theme:'galaxy'}){
  app.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{draft.theme=b.dataset.t;onboard(0,draft)});
  $('#go').onclick=()=>{draft.name=draft.name.trim()||'Champ';S.profile={...draft};save();setTheme();home()}}
 
-function header(){return`<div class="top"><div class="ava">${S.profile.avatar}</div><div class="grow"><b style="font-size:18px">Hi ${esc(S.profile.name)}!</b><div class="mute" style="font-size:13px">${esc(SHOP[shopStage()][2])} owner</div></div><span class="pill">⭐ ${S.stars}</span><span class="pill">🔥 ${S.streak.n}</span></div>`}
+function header(){return`<div class="top"><div class="ava">${S.profile.avatar}</div><div class="grow"><b style="font-size:18px">Hi ${esc(S.profile.name)}!</b><div class="mute" style="font-size:13px">${esc(SHOP[shopStage()][2])} owner</div></div><span class="pill">⭐ ${S.stars}</span><span class="pill" title="Days played this week">📅 ${weekDays()}/5</span></div>`}
 
 function home(){setTheme();const dd=S.daily.date===today()&&S.daily.done;const st=SHOP[shopStage()];
  app.innerHTML=header()+`
@@ -247,30 +423,33 @@ function home(){setTheme();const dd=S.daily.date===today()&&S.daily.done;const s
  <div class="tiles">
  ${tile('tables','✖️','Tables',LV[S.levels.tables])}${tile('sums','➕','Mental Sums',LV[S.levels.sums])}
  ${tile('shop',st[1],'My Shop',st[2])}${tile('dad','⚔️','Challenge Dad',`${S.dad.win}–${S.dad.lose} so far`)}
+ <button class="tile wide" data-go="world"><span class="ic">🌍</span><span><b>World Explorer</b><br><small>Flags, countries, famous faces & India · ${stampCount()} stamps</small></span></button>
  ${tile('cards','🃏','Discovery Cards',`${S.cards.length}/${CARDS.length} found`)}${tile('rewards','🏅','Rewards',`${S.badges.length}/${BADGES.length} badges`)}
  </div>
  <div class="row" style="margin-top:14px"><button class="btn alt" id="parent">👨 Parent view</button><button class="btn alt" id="me" style="width:auto">⚙️</button></div>
  ${S.mistakes.length?`<p class="mute" style="text-align:center;font-size:14px">${S.mistakes.length} tricky one${S.mistakes.length>1?'s':''} saved to practise again in your Daily Mix.</p>`:''}`;
  $('#daily').onclick=()=>go(startDaily);
- app.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{const k=b.dataset.go;if(k==='tables')go(tablePick);else if(k==='sums')go(play,{mode:'Mental sums',qs:Array.from({length:10},()=>makeQ('sums'))});else if(k==='shop')go(shop);else if(k==='dad')go(dadIntro);else if(k==='cards')go(album);else go(rewards)});
+ app.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{const k=b.dataset.go;if(k==='tables')go(tablePick);else if(k==='sums')go(play,{mode:'Mental sums',qs:Array.from({length:10},()=>makeQ('sums'))});else if(k==='shop')go(shop);else if(k==='dad')go(dadIntro);else if(k==='world')go(world);else if(k==='cards')go(album);else go(rewards)});
  $('#parent').onclick=()=>go(pinGate);$('#me').onclick=()=>go(settings)}
 const tile=(k,ic,t,s)=>`<button class="tile" data-go="${k}"><span class="ic">${ic}</span><span><b>${t}</b><br><small>${esc(s)}</small></span></button>`;
 
-function tablePick(){app.innerHTML=`<button class="back" id="bk">← Home</button><h2 style="font-size:34px">Times tables</h2><p class="mute">Level: <span class="lvl">${LV[S.levels.tables]}</span> · pick one table or a mix</p>
+function tablePick(){app.innerHTML=`<button class="back" id="bk">← Home</button><h2 style="font-size:34px">Times tables</h2><p class="mute">Level: <span class="lvl">${LV[S.levels.tables]}</span> · your mix: <b>${pool().join(', ')}</b>${(S.tgroups||1)<TG.length?` · master these to unlock <b>${TG[S.tgroups||1].join(' & ')}</b>`:''}</p>
  <button class="btn warm" id="mix" style="margin:10px 0 14px">🎲 Mixed tables</button>
  <div class="chips">${Array.from({length:19},(_,i)=>i+2).map(n=>`<button class="chip" data-n="${n}" style="min-width:56px">${n}×</button>`).join('')}</div>`;
  $('#bk').onclick=()=>go(home);$('#mix').onclick=()=>go(play,{mode:'Tables mix',qs:Array.from({length:10},()=>makeQ('tables'))});
  app.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>go(play,{mode:b.dataset.n+' times table',qs:Array.from({length:10},()=>makeQ('tables',null,'t'+b.dataset.n))}))}
 
-function startDaily(){const qs=[];const ms=S.mistakes.slice(0,3);ms.forEach(m=>qs.push(makeQ(m.topic,m.L,m.tag)));
- const plan=['tables','tables','tables','sums','sums','sums','pl','pl','pl','tables'];while(qs.length<10)qs.push(makeQ(plan[qs.length]));
+function startDaily(){const qs=[];S.mistakes.slice(0,3).forEach(m=>qs.push(makeQ(m.topic,m.L,m.tag)));
+ for(const [a,b] of hardFacts()){if(qs.length>=6)break;qs.push(makeQ('tables',null,'t'+a+'x'+b))}
+ const plan=['sums','pl','tables','sums','pl','tables','sums','pl','tables'];let k=0;while(qs.length<9)qs.push(makeQ(plan[k++]));
+ const ct=pick(['tables','sums','pl']),cq=makeQ(ct,Math.min(2,S.levels[ct]+1));cq.challenge=true;qs.push(cq);
  play({mode:'Daily Mix',daily:true,qs:shuffle(qs)})}
 
 function play(cfg){let i=0,score=0,t0=Date.now(),qStart,timerId,answered;let gained=0,stageUp=-1,lvUps=[];
  function show(){answered=false;const q=cfg.qs[i];qStart=Date.now();
   app.innerHTML=`<div class="row"><button class="back" id="bk">✕</button><div class="grow bar"><i style="width:${i/cfg.qs.length*100}%"></i></div><span class="pill">${i+1}/${cfg.qs.length}</span></div>
   ${cfg.who?`<p style="text-align:center;font-weight:800;margin:6px 0 0">${esc(cfg.who)}'s turn</p>`:''}
-  ${q.story?`<div class="card" style="margin-top:14px"><div style="font-size:42px">${q.emoji}</div><p class="story">${esc(q.story)}</p><span class="lvl">${LV[q.level]} · Profit & Loss</span></div>`:`<div class="q">${esc(q.text)}</div><div class="qsub">${esc(q.sub)} · <span class="lvl">${LV[q.level]}</span></div>`}
+  ${q.story?`<div class="card" style="margin-top:14px"><div style="font-size:42px">${q.emoji}</div><p class="story">${esc(q.story)}</p><span class="lvl">${LV[q.level]} · Profit & Loss</span>${q.challenge?' <span class="lvl" style="background:var(--c);color:#1d1230">⚡ Challenge</span>':''}</div>`:`<div class="q">${esc(q.text)}</div><div class="qsub">${esc(q.sub)} · <span class="lvl">${LV[q.level]}</span>${q.challenge?' <span class="lvl" style="background:var(--c);color:#1d1230">⚡ Challenge</span>':''}</div>`}
   ${cfg.dad?'':'<div class="timer"><i id="tm"></i></div>'}
   <div class="opts">${q.options.map(o=>`<button class="opt" data-v="${o}">${q.unit==='₹'?'₹':''}${o}${q.unit==='%'?'%':''}</button>`).join('')}</div>
   <div id="after"></div>`;
@@ -286,9 +465,9 @@ function play(cfg){let i=0,score=0,t0=Date.now(),qStart,timerId,answered;let gai
   else{btn.classList.add('no');sSoft();save();
    $('#after').innerHTML=`<div class="mascot"><div class="ava">${S.profile.avatar}</div><div class="bubble">${pick(CHEER_NO)}</div></div>
    <div class="explain card">${q.steps.map((s,k)=>`<div class="step ${k===q.steps.length-1?'final':''}" style="animation-delay:${k*.9}s">${esc(s)}</div>`).join('')}
-   <div id="tr"></div><div class="row" style="margin-top:12px"><button class="btn alt" id="tb">💡 Quick trick</button><button class="btn" id="again">Try a similar one</button></div></div>`;
+   <div id="tr"></div><div class="row" style="margin-top:12px"><button class="btn alt" id="tb">💡 Quick trick</button><button class="btn" id="again">Try a similar one</button></div><button class="back" id="skip" style="width:100%;margin-top:6px">Next question →</button></div>`;
    $('#tb').onclick=()=>{$('#tr').innerHTML=`<div class="trick step" style="opacity:1">${esc(q.trick)}</div>`;$('#tb').remove()};
-   $('#again').onclick=()=>{const s=makeQ(q.topic,q.level,q.tag);s.retry=true;cfg.qs.splice(i+1,0,s);next(true)};
+   $('#skip').onclick=()=>next();$('#again').onclick=()=>{const s=makeQ(q.topic,q.level,q.tag);s.retry=true;cfg.qs.splice(i+1,0,s);next(true)};
    setTimeout(()=>$('#after')&&$('#after').scrollIntoView({behavior:'smooth',block:'start'}),300)}}
  function next(retry){i++;if(i<cfg.qs.length)show();else finish()}
  function finish(){const secs=Math.round((Date.now()-t0)/1000);
@@ -296,17 +475,17 @@ function play(cfg){let i=0,score=0,t0=Date.now(),qStart,timerId,answered;let gai
   const real=cfg.qs.filter(q=>!q.retry).length;
   S.sessions.push({d:today(),ts:Date.now(),mode:cfg.mode,score,total:real,secs});if(S.sessions.length>300)S.sessions.shift();
   let card=null;if(cfg.daily){streakTouch();const first=!(S.daily.date===today()&&S.daily.done);S.daily={date:today(),done:true};if(first){gained+=5;addStars(5);const left=CARDS.map((_,k)=>k).filter(k=>!S.cards.includes(k));if(left.length){card=pick(left);S.cards.push(card);if(S.cards.length>=10)award('cards10')}}}
-  if(score===real&&real>=10)award('perfect');save();
+  if(score===real&&real>=10)award('perfect');if(weekDays()>=5)award('week5');save();
   const pct=Math.round(score/real*100);
   app.innerHTML=`<div class="stack" style="text-align:center;padding-top:20px"><div class="big">${pct>=80?'🏆':pct>=50?'💪':'🌱'}</div>
   <h1 style="font-size:40px">${pct>=80?'Amazing!':pct>=50?'Great effort!':'Every try counts!'}</h1>
   <div class="stat"><div><b>${score}/${real}</b><small>right first time</small></div><div><b>+${gained}</b><small>stars</small></div><div><b>${Math.floor(secs/60)}:${String(secs%60).padStart(2,'0')}</b><small>time</small></div></div>
-  ${lvUps.map(t=>`<div class="card"><b>Level up!</b> ${TOP[t]} → <span class="lvl">${LV[S.levels[t]]}</span></div>`).join('')}
+  ${unlockMsg?`<div class="card"><b>🔓 New tables unlocked: ${unlockMsg}</b><br><small class="mute">You mastered your current tables. Brilliant!</small></div>`:''}${lvUps.map(t=>`<div class="card"><b>Level up!</b> ${TOP[t]} → <span class="lvl">${LV[S.levels[t]]}</span></div>`).join('')}
   ${stageUp>-1?`<div class="card"><div class="shop" style="font-size:64px">${SHOP[stageUp][1]}</div><b>Your business grew into a ${SHOP[stageUp][2]}!</b></div>`:''}
   ${card!=null?`<p class="mute">You unlocked a Discovery Card — tap to flip!</p>${cardHtml(card)}`:''}
   <a class="btn warm" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(report(cfg.mode,score,real,secs))}">📲 Send my score to Dad</a>
   <button class="btn alt" id="hm">Back home</button></div>`;
-  confetti(pct>=50?120:40);sWin();bindFlip();$('#hm').onclick=()=>go(home);flushBadges()}
+  confetti(pct>=50?120:40);sWin();bindFlip();unlockMsg='';$('#hm').onclick=()=>go(home);flushBadges()}
  show()}
 
 function report(mode,score,total,secs){return `${S.profile.avatar} ${S.profile.name}'s MathQuest update\n${mode}: ${score}/${total} correct in ${Math.round(secs/60)||1} min\n⭐ ${S.stars} stars · 🔥 ${S.streak.n}-day streak\nLevels — Tables: ${LV[S.levels.tables]}, Sums: ${LV[S.levels.sums]}, Shop: ${LV[S.levels.pl]}`}
@@ -368,13 +547,15 @@ function parent(){const L=S.log,n=L.length,ok=L.filter(x=>x.ok).length;const acc
  const days=[];for(let k=6;k>=0;k--){const d=new Date();d.setDate(d.getDate()-k);const key=dayKey(d);const dl=L.filter(x=>x.d===key);days.push({lab:d.toLocaleDateString('en-IN',{weekday:'short'}).slice(0,2),n:dl.length,ok:dl.filter(x=>x.ok).length,min:Math.round(dl.reduce((s,x)=>s+Math.min(x.ms,60000),0)/60000)})}
  const mx=Math.max(10,...days.map(d=>d.n));const wk=days.reduce((s,d)=>s+d.min,0);
  const tags={};L.slice(-600).forEach(x=>{(tags[x.tag]=tags[x.tag]||{n:0,ok:0}).n++;if(x.ok)tags[x.tag].ok++});
- const nm=t=>t.startsWith('t')?t.slice(1)+' times table':({'pl-profit':'Finding profit','pl-loss':'Finding loss','pl-sp':'Selling price','pl-sp%':'Price for a profit %','pl-pct':'Profit %','pl-loss%':'Loss %','pl-cp':'Finding cost price','sum-minus':'Sums with minus'}[t]||('Mental sums ('+LV[+t.slice(-1)]+')'));
+ const nm=t=>t.startsWith('geo-')?(GM[t.slice(4)]||['',t])[1]:t.startsWith('t')?t.slice(1)+' times table':({'pl-profit':'Finding profit','pl-loss':'Finding loss','pl-sp':'Selling price','pl-sp%':'Price for a profit %','pl-pct':'Profit %','pl-loss%':'Loss %','pl-cp':'Finding cost price','sum-minus':'Sums with minus'}[t]||('Mental sums ('+LV[+t.slice(-1)]+')'));
  const weak=Object.entries(tags).filter(([,v])=>v.n>=3).map(([k,v])=>[k,v.ok/v.n,v.n]).sort((a,b)=>a[1]-b[1]).slice(0,5);
- const tp=['tables','sums','pl'].map(t=>{const x=L.filter(y=>y.topic===t);return[t,x.length,x.length?Math.round(x.filter(y=>y.ok).length/x.length*100):0]});
+ const tp=['tables','sums','pl','geo'].map(t=>{const x=L.filter(y=>y.topic===t);return[t,x.length,x.length?Math.round(x.filter(y=>y.ok).length/x.length*100):0]});
  app.innerHTML=`<button class="back" id="bk">← Home</button><h2 style="font-size:32px">${esc(S.profile.name)}'s progress</h2>
  <div class="stat" style="margin:12px 0"><div><b>${acc}%</b><small>accuracy</small></div><div><b>${n}</b><small>questions</small></div><div><b>${wk}m</b><small>this week</small></div></div>
  <div class="card"><b>Last 7 days</b> <span class="mute" style="font-size:13px">· answered (teal) and missed (red)</span><div class="chart">${days.map(d=>`<div class="c"><span>${d.n||''}</span><i class="w" style="height:${(d.n-d.ok)/mx*100}%"></i><i style="height:${d.ok/mx*100}%;margin-top:-4px"></i><span>${d.lab}</span></div>`).join('')}</div></div>
- <div class="card" style="margin-top:12px"><b>By topic</b>${tp.map(([t,c,a])=>`<div class="hb"><span>${TOP[t]}</span><div class="bar"><i style="width:${a}%"></i></div><span class="r">${c?a+'%':'—'}</span></div><div class="mute" style="font-size:12px;margin-left:0">${LV[S.levels[t]]} · ${c} answered</div>`).join('')}</div>
+ <div class="card" style="margin-top:12px"><b>By topic</b>${tp.map(([t,c,a])=>`<div class="hb"><span>${TOP[t]}</span><div class="bar"><i style="width:${a}%"></i></div><span class="r">${c?a+'%':'—'}</span></div><div class="mute" style="font-size:12px;margin-left:0">${t==='geo'?stampCount()+' passport stamps':LV[S.levels[t]]} · ${c} answered</div>`).join('')}</div>
+ <div class="card" style="margin-top:12px"><b>Times-table heatmap</b><div class="mute" style="font-size:12px">Green = fast and sure · yellow = learning · red = needs work · grey = not tried. Unlocked: ${pool().join(', ')}</div>
+ <div class="hm"><span></span>${Array.from({length:12},(_,b)=>`<span>${b+1}</span>`).join('')}${Array.from({length:11},(_,r)=>{const a=r+2;return`<span>${a}</span>`+Array.from({length:12},(_,b)=>{const f=S.facts[fk(a,b+1)];const col=!f||!f.n?'rgba(255,255,255,.07)':mastered(f)?'var(--ok)':f.ok/f.n>=.6?'var(--c)':'var(--bad)';return`<i style="background:${col}" title="${a}×${b+1}"></i>`}).join('')}).join('')}</div></div>
  <div class="card" style="margin-top:12px"><b>Needs practice</b>${weak.length?weak.map(([k,r,c])=>`<div class="hb"><span>${esc(nm(k))}</span><div class="bar"><i style="width:${Math.round(r*100)}%;background:${r<.6?'var(--bad)':'var(--c)'}"></i></div><span class="r">${Math.round(r*100)}%</span></div>`).join(''):'<p class="mute">Not enough answers yet — check back after a few days of play.</p>'}</div>
  <div class="card" style="margin-top:12px"><b>Recent sessions</b>${S.sessions.slice(-6).reverse().map(s=>`<div class="row" style="justify-content:space-between;margin-top:8px;font-size:14px"><span>${esc(s.mode)}<br><small class="mute">${new Date(s.ts).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})}</small></span><b>${s.score}/${s.total}</b></div>`).join('')||'<p class="mute">No sessions yet.</p>'}</div>
  <div class="card stack" style="margin-top:12px"><b>Settings</b><div class="row"><input class="inp" id="np" inputmode="numeric" maxlength="4" placeholder="New 4-digit PIN"><button class="btn" id="sp" style="width:auto">Save</button></div><p id="pm" class="mute" style="margin:0;min-height:20px"></p>
