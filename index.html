@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1b1640">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="MathQuest">
+<title>MathQuest</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: playful but grown-up, a teen's game not a worksheet
+   IDEA: a pocket arcade + a shop she grows from a stall into a mall
+   PICTURE: big question card, chunky answer buttons, her shop scene
+   COLOUR/TYPE: theme she picks (Galaxy, Ocean, Sunset, Neon); Baloo 2 + Nunito
+   LAYOUT: one phone column, max 480px, bottom-weighted controls */
+:root{--bg:#141033;--bg2:#221b55;--card:#2b2368;--ink:#f6f3ff;--mute:#b9b0e8;--a:#ff7a6b;--b:#2fd3c2;--c:#ffd34d;--ok:#3ee08f;--bad:#ff8a8a;color-scheme:dark}
+body.t-ocean{--bg:#06263a;--bg2:#0b3b57;--card:#0f4a6b;--mute:#a7d3e6;--a:#ff9f5a;--b:#47e5ff;--c:#ffe66d}
+body.t-sunset{--bg:#2a1023;--bg2:#47183a;--card:#5a1f48;--mute:#f2b8cf;--a:#ff8c42;--b:#ffcf56;--c:#7de2d1}
+body.t-neon{--bg:#0b0b12;--bg2:#15151f;--card:#1e1e2c;--mute:#a9a9c8;--a:#ff3cac;--b:#2bffb1;--c:#fff04d}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%}
+body{background:radial-gradient(120% 80% at 50% 0%,var(--bg2),var(--bg) 70%) fixed;color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.disp{font-family:"Baloo 2",Nunito,sans-serif;line-height:1.05;margin:0}
+button{font:inherit;color:inherit;border:0;cursor:pointer;background:none}
+button:focus-visible,input:focus-visible{outline:3px solid var(--c);outline-offset:2px}
+#app{max-width:480px;margin:0 auto;min-height:100%;padding:calc(env(safe-area-inset-top) + 14px) 16px calc(env(safe-area-inset-bottom) + 24px)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body class="t-galaxy">
+<style>
+.top{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+.ava{width:48px;height:48px;border-radius:16px;background:var(--card);display:grid;place-items:center;font-size:28px;flex:none}
+.pill{background:var(--card);border-radius:999px;padding:6px 12px;font-weight:800;white-space:nowrap;font-size:15px}
+.grow{flex:1}
+.card{background:var(--card);border-radius:22px;padding:16px;box-shadow:0 8px 0 rgba(0,0,0,.18)}
+.hero{background:linear-gradient(135deg,var(--a),var(--c));color:#1d1230;border-radius:26px;padding:18px;box-shadow:0 10px 0 rgba(0,0,0,.2);margin-bottom:14px;width:100%;text-align:left;display:block}
+.hero h2{font-size:30px}
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.tile{background:var(--card);border-radius:22px;padding:14px;text-align:left;min-height:112px;display:flex;flex-direction:column;justify-content:space-between;box-shadow:0 7px 0 rgba(0,0,0,.18);transition:transform .12s}
+.tile:active,.hero:active,.btn:active,.opt:active{transform:translateY(3px)}
+.tile .ic{font-size:30px}.tile b{font-family:"Baloo 2";font-size:20px;line-height:1.1}.tile small{color:var(--mute);font-size:13px}
+.btn{background:var(--b);color:#08131a;font-weight:800;border-radius:18px;padding:14px 18px;min-height:52px;font-size:17px;box-shadow:0 6px 0 rgba(0,0,0,.25);width:100%}
+.btn.alt{background:var(--card);color:var(--ink)}.btn.warm{background:var(--a);color:#1d1230}
+.back{font-weight:800;color:var(--mute);padding:8px 0;min-height:44px}
+.lvl{display:inline-block;font-size:12px;font-weight:800;border-radius:8px;padding:2px 8px;background:rgba(255,255,255,.12)}
+.mute{color:var(--mute)}
+.row{display:flex;gap:10px;align-items:center}
+.stack>*+*{margin-top:12px}
+</style>
+<div id="app"></div>
+
+<style>
+.bar{height:10px;background:rgba(255,255,255,.12);border-radius:99px;overflow:hidden}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--b),var(--c));border-radius:99px;transition:width .4s}
+.q{font-family:"Baloo 2";font-size:clamp(30px,9vw,44px);text-align:center;margin:18px 0 6px;line-height:1.1}
+.qsub{text-align:center;color:var(--mute);min-height:24px}
+.story{font-size:18px;line-height:1.4;text-align:left;font-family:Nunito;font-weight:700}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:18px}
+.opt{background:var(--card);border-radius:20px;min-height:76px;font-family:"Baloo 2";font-size:30px;font-weight:800;box-shadow:0 7px 0 rgba(0,0,0,.2);transition:background .2s,transform .12s}
+.opt.ok{background:var(--ok);color:#06210f}.opt.no{background:var(--bad);color:#2a0606}
+.timer{height:6px;border-radius:9px;background:rgba(255,255,255,.1);overflow:hidden;margin-top:12px}.timer i{display:block;height:100%;background:var(--c);width:100%}
+.explain{margin-top:16px}.step{opacity:0;transform:translateY(8px);animation:up .45s forwards;background:rgba(255,255,255,.07);border-radius:14px;padding:10px 12px;margin-top:8px;font-weight:700}
+.step.final{background:var(--ok);color:#06210f}
+@keyframes up{to{opacity:1;transform:none}}
+.trick{background:linear-gradient(135deg,var(--b),var(--c));color:#0b1a1f;border-radius:16px;padding:12px;margin-top:10px;font-weight:700}
+.mascot{display:flex;gap:10px;align-items:center;margin-top:14px;min-height:56px}
+.bubble{background:#fff;color:#1d1230;border-radius:16px 16px 16px 4px;padding:8px 12px;font-weight:800;font-size:15px}
+.pop{animation:pop .5s}@keyframes pop{40%{transform:scale(1.25)}}
+#fx{position:fixed;inset:0;pointer-events:none;z-index:50}
+.overlay{position:fixed;inset:0;background:rgba(5,3,20,.78);display:grid;place-items:center;z-index:40;padding:20px}
+.overlay .card{max-width:420px;width:100%;text-align:center;animation:pop .5s}
+.big{font-size:64px;line-height:1}
+.shop{font-size:96px;text-align:center;line-height:1;margin:6px 0}
+.flip{perspective:900px}.flip .in{transition:transform .8s;transform-style:preserve-3d;position:relative;min-height:240px}
+.flip.on .in{transform:rotateY(180deg)}
+.face{position:absolute;inset:0;backface-visibility:hidden;border-radius:22px;padding:18px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center}
+.face.f{background:linear-gradient(135deg,var(--a),var(--c));color:#1d1230;font-family:"Baloo 2";font-size:26px}
+.face.b{background:var(--card);transform:rotateY(180deg)}
+.album{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.dc{background:var(--card);border-radius:16px;padding:10px;text-align:center;min-height:88px;font-size:13px;font-weight:700}
+.dc.lock{opacity:.45}
+.dc .e{font-size:28px}
+.badges{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.bd{background:var(--card);border-radius:16px;padding:10px;text-align:center;font-size:12px;font-weight:800;min-height:96px}
+.bd .e{font-size:30px}.bd.lock{opacity:.35;filter:grayscale(1)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{background:var(--card);border-radius:14px;padding:10px 14px;font-weight:800;min-height:44px}
+.chip.on{background:var(--c);color:#1d1230}
+.inp{width:100%;font:inherit;font-size:18px;padding:12px 14px;border-radius:14px;border:2px solid rgba(255,255,255,.2);background:rgba(0,0,0,.2);color:var(--ink)}
+.stat{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.stat div{background:var(--card);border-radius:16px;padding:10px;text-align:center}
+.stat b{display:block;font-family:"Baloo 2";font-size:26px}
+.stat small{color:var(--mute);font-size:12px}
+.chart{display:flex;align-items:flex-end;gap:6px;height:130px;padding-top:6px}
+.chart .c{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;height:100%;justify-content:flex-end;font-size:11px;color:var(--mute)}
+.chart .c i{width:100%;border-radius:8px 8px 3px 3px;background:var(--b);display:block;min-height:3px}
+.chart .c i.w{background:var(--bad)}
+.hb{display:grid;grid-template-columns:7.5em minmax(0,1fr) 3.2em;gap:8px;align-items:center;margin-top:8px;font-size:14px;font-weight:700}
+.hb .bar i{background:var(--b)}.hb .r{text-align:right}
+.dad{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:center;text-align:center}
+.dad b{font-family:"Baloo 2";font-size:40px;display:block}
+a.btn{display:block;text-align:center;text-decoration:none}
+</style>
+<canvas id="fx"></canvas>
+
+<script>
+{
+/* ---------- storage ---------- */
+const KEY='mathquest_v1';
+const blank=()=>({profile:null,stars:0,earned:0,streak:{n:0,last:''},levels:{tables:0,sums:0,pl:0},recent:{tables:[],sums:[],pl:[]},log:[],mistakes:[],cards:[],daily:{date:'',done:false},sessions:[],badges:[],dad:{win:0,lose:0,tie:0},pin:'1234',muted:false});
+let S;try{S=Object.assign(blank(),JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){S=blank()}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const dayKey=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const R=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const LV=['Beginner','Intermediate','Advanced'];
+const TOP={tables:'Times tables',sums:'Mental sums',pl:'Profit & Loss'};
+const $=s=>document.querySelector(s);
+const app=$('#app');
+
+/* ---------- sound ---------- */
+let AC;
+function beep(notes){if(S.muted)return;try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();let t=AC.currentTime;notes.forEach(([f,d])=>{const o=AC.createOscillator(),g=AC.createGain();o.type='triangle';o.frequency.value=f;g.gain.setValueAtTime(.18,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+d);t+=d*.8})}catch(e){}}
+const sGood=()=>beep([[660,.12],[880,.18]]),sSoft=()=>beep([[330,.18],[294,.22]]),sWin=()=>beep([[523,.14],[659,.14],[784,.14],[1046,.3]]);
+
+/* ---------- confetti ---------- */
+const fx=$('#fx'),fc=fx.getContext('2d');let parts=[],fxOn=false;
+function confetti(n=70){fx.width=innerWidth;fx.height=innerHeight;const cs=['#ff7a6b','#2fd3c2','#ffd34d','#a78bfa','#3ee08f'];for(let i=0;i<n;i++)parts.push({x:innerWidth/2,y:innerHeight*.45,vx:(Math.random()-.5)*14,vy:-Math.random()*14-4,s:R(5,10),c:pick(cs),r:Math.random()*6,life:90});if(!fxOn){fxOn=true;requestAnimationFrame(tick)}}
+function tick(){fc.clearRect(0,0,fx.width,fx.height);parts=parts.filter(p=>p.life-->0);parts.forEach(p=>{p.vy+=.45;p.x+=p.vx;p.y+=p.vy;p.r+=.2;fc.save();fc.translate(p.x,p.y);fc.rotate(p.r);fc.fillStyle=p.c;fc.fillRect(-p.s/2,-p.s/2,p.s,p.s*.6);fc.restore()});if(parts.length)requestAnimationFrame(tick);else{fxOn=false;fc.clearRect(0,0,fx.width,fx.height)}}
+
+/* ---------- question generators ---------- */
+const TRICK={2:'Times 2 is just doubling. 2 × 8 → 8 + 8 = 16.',3:'Times 3 = double it, then add one more. 3 × 7 → 14 + 7 = 21.',4:'Times 4 = double, then double again. 4 × 7 → 14 → 28.',5:'Times 5 = times 10, then halve. 5 × 8 → 80 → 40.',6:'Times 6 = times 5, plus one more. 6 × 7 → 35 + 7 = 42.',7:'Times 7 = times 5 plus times 2. 7 × 8 → 40 + 16 = 56.',8:'Times 8 = double three times. 8 × 6 → 12 → 24 → 48.',9:'Times 9 = times 10, minus one lot. 9 × 7 → 70 − 7 = 63. Finger trick: hold up 10 fingers, fold down finger 7 — 6 fingers left, 3 right → 63!',10:'Times 10 = add a zero. 10 × 7 = 70.',11:'For 11 × a two-digit number, add the digits and put the sum in the middle: 11 × 23 → 2 (2+3) 3 = 253.',12:'Times 12 = times 10 plus times 2. 12 × 7 → 70 + 14 = 84.'};
+const trickFor=a=>TRICK[a]||('Split it! '+a+' × n = 10 × n + '+(a-10)+' × n. Big numbers become two easy ones.');
+function splitSteps(a,b){const p=a*b;if(b<=5||a<=5)return[`${a} × ${b} means ${b} lots of ${a}.`,`Count in ${a}s: ${Array.from({length:Math.min(b,6)},(_, i)=>a*(i+1)).join(', ')}${b>6?' …':''}`,`${a} × ${b} = ${p}`];const x=5,y=b-5;return[`Split ${b} into ${x} + ${y}.`,`${a} × ${x} = ${a*x}`,`${a} × ${y} = ${a*y}`,`${a*x} + ${a*y} = ${p}`]}
+function genTables(L,tag){let a,b;if(tag&&tag.startsWith('t')){a=+tag.slice(1)}
+ if(L===0){a=a||R(2,10);b=R(1,10)}else if(L===1){a=a||R(3,12);b=R(2,12)}else{a=a||R(6,20);b=R(3,15)}
+ const p=a*b,missing=L===2&&Math.random()<.4;
+ return{topic:'tables',level:L,tag:'t'+a,text:missing?`${a} × ? = ${p}`:`${a} × ${b}`,answer:missing?b:p,sub:missing?'Find the missing number':'Times tables',steps:missing?[`We need ${a} × ? = ${p}.`,`Ask: how many ${a}s make ${p}?`,`${p} ÷ ${a} = ${b}`,`Check: ${a} × ${b} = ${p}`]:splitSteps(a,b),trick:trickFor(a)}}
+function genSums(L,tag){const n=L===0?3:L===1?4:5;let nums=[];for(let i=0;i<n;i++)nums.push(L===0?R(1,9):(L===1?(i<2?R(11,35):R(2,9)):R(5,60)));
+ let ops=nums.map((_,i)=>i===0?'+':(L===2&&Math.random()<.35?'−':'+'));let tot=0,run=[];nums.forEach((x,i)=>{tot+=ops[i]==='−'?-x:x;run.push(tot)});
+ if(tot<=0){ops=ops.map(()=>'+');tot=0;run=[];nums.forEach(x=>{tot+=x;run.push(tot)})}
+ const text=nums.map((x,i)=>(i?` ${ops[i]} `:'')+x).join('');
+ const steps=nums.slice(1).map((x,i)=>`${run[i]} ${ops[i+1]} ${x} = ${run[i+1]}`);steps.unshift(`Start with ${nums[0]}.`);steps.push(`Answer: ${tot}`);
+ let tr='Look for pairs that make 10 (like 3 + 7 or 6 + 4) and add those first — it makes long sums quick.';const pl=ops.every(o=>o==='+');if(pl){for(let i=0;i<n;i++)for(let j=i+1;j<n;j++)if((nums[i]+nums[j])%10===0){tr=`Spot it! ${nums[i]} + ${nums[j]} = ${nums[i]+nums[j]} — a nice round number. Add those first, then the rest.`;i=j=n}}
+ if(L>0&&tr.startsWith('Look'))tr='Add the tens first, then the ones. 23 + 14 → 20 + 10 = 30, 3 + 4 = 7 → 37.';
+ return{topic:'sums',level:L,tag:L===2&&!pl?'sum-minus':'sum-L'+L,text,answer:tot,sub:'Mental maths — no paper!',steps,trick:tr}}
+const ITEMS=[['friendship bracelets','📿'],['cups of lemonade','🍋'],['cupcakes','🧁'],['notebooks','📒'],['sticker packs','✨'],['plant pots','🪴'],['phone covers','📱'],['hair clips','🎀'],['comic books','📚'],['scented candles','🕯️']];
+function genPL(L,tag){const [it,e]=pick(ITEMS);let kind=tag||'';
+ if(!kind)kind=L===0?pick(['pl-profit','pl-loss','pl-sp']):L===1?pick(['pl-sp%','pl-pct','pl-profit']):pick(['pl-pct','pl-loss%','pl-cp','pl-sp%']);
+ const n=R(2,12);let cp,sp,q;
+ if(kind==='pl-profit'||kind==='pl-loss'){const u=R(5,40),m=R(2,15)*(kind==='pl-loss'?-1:1);cp=u*n;sp=(u+m)*n;if(sp<=0){sp=Math.round(cp/2)}const d=Math.abs(sp-cp),w=sp>=cp?'profit':'loss';
+  return{topic:'pl',level:L,tag:'pl-'+w,emoji:e,story:`You bought ${n} ${it} for ₹${cp} and sold them all for ₹${sp}. How much ${w} did you make?`,answer:d,unit:'₹',steps:[`Cost Price (CP) = ₹${cp}. Selling Price (SP) = ₹${sp}.`,sp>=cp?`SP is more than CP, so it's a profit.`:`SP is less than CP, so it's a loss.`,sp>=cp?`Profit = SP − CP = ${sp} − ${cp}`:`Loss = CP − SP = ${cp} − ${sp}`,`= ₹${d}`],trick:'Always ask first: did I sell for MORE (profit) or LESS (loss) than I paid? Then just subtract the smaller from the bigger.'}}
+ if(kind==='pl-sp'){const u=R(10,50),m=R(2,20);return{topic:'pl',level:L,tag:'pl-sp',emoji:e,story:`Each of your ${it} costs you ₹${u}. You want ₹${m} profit on each one. What price should you sell one for?`,answer:u+m,unit:'₹',steps:[`Selling Price = Cost Price + Profit`,`= ${u} + ${m}`,`= ₹${u+m}`],trick:'SP = CP + Profit. If you know the cost and how much you want to earn, just add!'}}
+ const pcts=L===1?[10,20,25,50]:[5,10,15,20,25,30,40];const p=pick(pcts);
+ cp=pick([L===1?20:40,40,60,80,100,120,200,240,300,400,500].filter(x=>x*p%100===0));const delta=cp*p/100;
+ if(kind==='pl-sp%')return{topic:'pl',level:L,tag:'pl-sp%',emoji:e,story:`Your ${it} cost ₹${cp} in total. You want a ${p}% profit. What should you sell them for?`,answer:cp+delta,unit:'₹',steps:[`${p}% of ₹${cp} = ${cp} × ${p} ÷ 100 = ₹${delta}`,`SP = CP + profit = ${cp} + ${delta}`,`= ₹${cp+delta}`],trick:pctTrick(p,cp)};
+ if(kind==='pl-pct')return{topic:'pl',level:L,tag:'pl-pct',emoji:e,story:`You bought ${it} for ₹${cp} and sold them for ₹${cp+delta}. What was your profit %?`,answer:p,unit:'%',steps:[`Profit = ${cp+delta} − ${cp} = ₹${delta}`,`Profit % = Profit ÷ CP × 100`,`= ${delta} ÷ ${cp} × 100`,`= ${p}%`],trick:'Profit % always compares the profit with what you PAID (CP), never with the selling price.'};
+ if(kind==='pl-loss%')return{topic:'pl',level:L,tag:'pl-loss%',emoji:e,story:`Oops — it rained! You bought ${it} for ₹${cp} but sold them for only ₹${cp-delta}. What was your loss %?`,answer:p,unit:'%',steps:[`Loss = ${cp} − ${cp-delta} = ₹${delta}`,`Loss % = Loss ÷ CP × 100`,`= ${delta} ÷ ${cp} × 100`,`= ${p}%`],trick:'Loss % works exactly like profit %: divide by what you paid (CP), then × 100.'};
+ return{topic:'pl',level:L,tag:'pl-cp',emoji:e,story:`You sold ${it} for ₹${cp+delta} and made a ${p}% profit. What did they cost you?`,answer:cp,unit:'₹',steps:[`SP is CP plus ${p}%, so SP = ${100+p}% of CP.`,`${100+p}% of CP = ₹${cp+delta}`,`1% of CP = ${cp+delta} ÷ ${100+p} = ${cp/100}`,`CP = ${cp/100} × 100 = ₹${cp}`],trick:`Think in percent: selling price is ${100+p}% of cost. Find 1%, then multiply by 100.`}}
+function pctTrick(p,cp){const t=cp/10;if(p===10)return`10% = move one place: 10% of ${cp} = ${t}.`;if(p===20)return`20% = double 10%: 10% of ${cp} is ${t}, so 20% is ${t*2}.`;if(p===25)return`25% = a quarter: halve ${cp} twice → ${cp/2} → ${cp/4}.`;if(p===50)return`50% = half: half of ${cp} is ${cp/2}.`;if(p===5)return`5% = half of 10%: 10% is ${t}, so 5% is ${t/2}.`;return`Find 10% first (${t}), then build up: ${p}% = ${p/10} × ${t} = ${cp*p/100}.`}
+const GEN={tables:genTables,sums:genSums,pl:genPL};
+function makeQ(topic,L,tag){const q=GEN[topic](L==null?S.levels[topic]:L,tag);q.options=opts(q.answer);q.id=Math.random().toString(36).slice(2);return q}
+function opts(a){const s=new Set([a]);const d=a<20?[1,2,3,-1,-2,4]:a<100?[1,2,10,-1,-10,5,-2]:[10,20,-10,5,-20,50,100];let g=0;while(s.size<4&&g++<60){const v=a+pick(d)*(Math.random()<.5?1:-1);if(v>0)s.add(v)}let k=1;while(s.size<4)s.add(a+k++);return shuffle([...s])}
+
+/* ---------- content ---------- */
+const CARDS=[
+['space','🪐','The Sun is about 150 million km away. Light from it takes about 8 minutes to reach you — so you always see the Sun as it was 8 minutes ago!','Try this: work out how far light travels in 1 second (about 3 lakh km!).'],
+['space','🌕','The Moon is slowly drifting away from Earth — about 4 cm every year, roughly how fast your fingernails grow.','Ask Dad: how far will it move in 25 years?'],
+['space','☀️','You could fit about 1.3 million Earths inside the Sun.','Fun fact: the Sun is a star — a medium-sized one!'],
+['space','🪐','A day on Venus is longer than its year. It spins so slowly that it goes round the Sun before it finishes one spin.',''],
+['space','👣','There is no wind on the Moon, so the astronauts\' footprints from 1969 are probably still there.',''],
+['earth','🌊','The Pacific Ocean is bigger than all the land on Earth put together.','Try this: find it on a globe — it covers almost half the planet!'],
+['earth','🏔️','Mount Everest grows about 4 mm taller every year because India\'s land plate keeps pushing into Asia.',''],
+['earth','⚡','Lightning is about five times hotter than the surface of the Sun.','Count seconds between flash and thunder, divide by 3 — that\'s roughly how many km away the storm is!'],
+['earth','💧','Almost all of Earth\'s water is salty. Only about 3% is fresh water, and most of that is frozen ice.',''],
+['science','🎨','Mix yellow and blue paint and you get green. But mix red and green LIGHT and you get yellow! Light and paint mix differently.','Look closely at a phone screen with a magnifier: it\'s only red, green and blue dots.'],
+['science','🍯','Honey never goes bad. Honey found in ancient Egyptian tombs, over 3,000 years old, was still safe to eat.',''],
+['science','🧊','Hot water can sometimes freeze faster than cold water. Scientists call it the Mpemba effect and still argue about why.',''],
+['science','🌈','A rainbow is really a full circle. From the ground we only see the top half.','From an aeroplane you can sometimes see the whole ring!'],
+['body','❤️','Your heart beats about 1 lakh times a day — that\'s around 3.5 crore beats a year.','Count your pulse for 15 seconds and multiply by 4.'],
+['body','🦴','A baby has about 300 bones, but an adult has 206 — some bones join together as you grow.',''],
+['body','👃','Your nose can remember about 50,000 different smells.',''],
+['animals','🐙','An octopus has three hearts and blue blood.',''],
+['animals','🐝','Bees can recognise human faces, and they do a "waggle dance" to tell other bees where flowers are.',''],
+['animals','🦒','A giraffe\'s tongue is about 50 cm long — and it\'s dark purple.',''],
+['tech','🖱️','The very first computer mouse, made in 1964, was a little block of wood with wheels.',''],
+['tech','📱','Your phone is millions of times more powerful than the computers that helped land people on the Moon.',''],
+['tech','📧','The first ever text message, sent in 1992, just said "Merry Christmas".',''],
+['maths','✨','Any number times 9 has digits that add up to 9 (or a multiple of 9): 9 × 7 = 63 → 6 + 3 = 9.','Test it on 9 × 123!'],
+['maths','🔢','0 is the only number that can\'t be written in Roman numerals — the Romans had no symbol for it.',''],
+['maths','🍕','A pizza with radius z and thickness a has volume pi·z·z·a — it literally spells "pizza"!','']];
+const CATS={space:'Space',earth:'Earth',science:'Science',body:'Human body',animals:'Animals',tech:'Technology',maths:'Maths magic'};
+const SHOP=[[0,'🍋','Lemonade Stall'],[40,'🥨','Snack Kiosk'],[120,'🏪','Corner Shop'],[260,'🛒','Supermarket'],[480,'🏬','Department Store'],[800,'🏙️','Mega Mall']];
+const BADGES=[['first','🌱','First correct answer'],['perfect','💯','Perfect 10/10'],['streak3','🔥','3-day streak'],['streak7','🌟','7-day streak'],['lv-tables','✖️','Tables level up'],['lv-sums','➕','Sums level up'],['lv-pl','💰','Shop level up'],['dad','🏆','Beat Dad'],['s100','⭐','100 stars'],['cards10','🃏','10 Discovery cards'],['shop3','🏪','Opened a Corner Shop'],['mall','🏙️','Built the Mall']];
+const AVAS=['🦊','🐼','🦄','🐯','🐧','🐙','🦉','🐬','🐱','🦋'];
+const THEMES=[['galaxy','Galaxy'],['ocean','Ocean'],['sunset','Sunset'],['neon','Neon']];
+const CHEER_OK=['Nice one!','You\'re on fire!','Sharp brain!','Smooth!','Boom — got it!','That was quick!'];
+const CHEER_NO=['Close! Let\'s see the trick.','Good try — here\'s a faster way.','Mistakes grow your brain. Watch this:','Almost! Let\'s break it down.'];
+
+/* ---------- helpers ---------- */
+function award(id){if(!S.badges.includes(id)){S.badges.push(id);const b=BADGES.find(x=>x[0]===id);toastBadge(b)}}
+let badgeQ=[];function toastBadge(b){badgeQ.push(b)}
+function flushBadges(next){if(!badgeQ.length)return next&&next();const b=badgeQ.shift();overlay(`<div class="big">${b[1]}</div><h2 style="margin:10px 0 4px">New badge!</h2><p class="mute">${esc(b[2])}</p><button class="btn" id="ok">Yay!</button>`,()=>flushBadges(next));confetti(90);sWin()}
+function overlay(html,done){const o=document.createElement('div');o.className='overlay';o.innerHTML=`<div class="card stack">${html}</div>`;document.body.appendChild(o);o.querySelector('#ok').onclick=()=>{o.remove();done&&done()}}
+function shopStage(){let s=0;SHOP.forEach((x,i)=>{if(S.earned>=x[0])s=i});return s}
+function addStars(n){const before=shopStage();S.stars+=n;S.earned+=n;if(S.earned>=100)award('s100');const after=shopStage();if(after>=2)award('shop3');if(after>=5)award('mall');return after>before?after:-1}
+function streakTouch(){const t=today();if(S.streak.last===t)return;const y=new Date();y.setDate(y.getDate()-1);S.streak.n=S.streak.last===dayKey(y)?S.streak.n+1:1;S.streak.last=t;if(S.streak.n>=3)award('streak3');if(S.streak.n>=7)award('streak7')}
+function record(q,ok,ms){S.log.push({d:today(),ts:Date.now(),topic:q.topic,tag:q.tag,ok,ms,L:q.level});if(S.log.length>3000)S.log=S.log.slice(-3000);
+ const r=S.recent[q.topic];r.push(ok);if(r.length>10)r.shift();
+ if(!ok&&!S.mistakes.some(m=>m.tag===q.tag&&m.topic===q.topic))S.mistakes.push({topic:q.topic,tag:q.tag,L:q.level});
+ if(ok){const i=S.mistakes.findIndex(m=>m.tag===q.tag&&m.topic===q.topic);if(i>-1)S.mistakes.splice(i,1);award('first')}
+ if(r.length>=10&&r.filter(Boolean).length>=8&&S.levels[q.topic]<2){S.levels[q.topic]++;S.recent[q.topic]=[];award('lv-'+q.topic);return true}return false}
+
+/* ---------- screens ---------- */
+function setTheme(){document.body.className='t-'+(S.profile?S.profile.theme:'galaxy')}
+function go(fn,...a){window.scrollTo(0,0);fn(...a)}
+
+function onboard(step=0,draft={name:'',avatar:'🦊',theme:'galaxy'}){
+ app.innerHTML=`<div class="stack" style="padding-top:20px">
+ <h1 style="font-size:44px">Math<span style="color:var(--c)">Quest</span></h1>
+ <p class="mute" style="font-size:18px">Play, earn stars, and grow a lemonade stall into a mega mall.</p>
+ <div class="card stack"><label for="nm"><b>What should we call you?</b></label><input class="inp" id="nm" maxlength="16" placeholder="Your name" value="${esc(draft.name)}" autocomplete="off">
+ <b>Pick your avatar</b><div class="chips">${AVAS.map(a=>`<button class="chip ${a===draft.avatar?'on':''}" data-a="${a}" style="font-size:24px">${a}</button>`).join('')}</div>
+ <b>Pick your theme</b><div class="chips">${THEMES.map(([k,n])=>`<button class="chip ${k===draft.theme?'on':''}" data-t="${k}">${n}</button>`).join('')}</div></div>
+ <button class="btn warm" id="go">Let's go!</button></div>`;
+ document.body.className='t-'+draft.theme;
+ $('#nm').oninput=e=>draft.name=e.target.value;
+ app.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{draft.avatar=b.dataset.a;onboard(0,draft)});
+ app.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{draft.theme=b.dataset.t;onboard(0,draft)});
+ $('#go').onclick=()=>{draft.name=draft.name.trim()||'Champ';S.profile={...draft};save();setTheme();home()}}
+
+function header(){return`<div class="top"><div class="ava">${S.profile.avatar}</div><div class="grow"><b style="font-size:18px">Hi ${esc(S.profile.name)}!</b><div class="mute" style="font-size:13px">${esc(SHOP[shopStage()][2])} owner</div></div><span class="pill">⭐ ${S.stars}</span><span class="pill">🔥 ${S.streak.n}</span></div>`}
+
+function home(){setTheme();const dd=S.daily.date===today()&&S.daily.done;const st=SHOP[shopStage()];
+ app.innerHTML=header()+`
+ <button class="hero" id="daily"><div class="row"><div class="grow"><div style="font-weight:800;opacity:.75">${dd?'Done for today — bonus round?':'Today\'s challenge · 5 min'}</div><h2>${dd?'Play again':'Daily Mix'}</h2><div style="font-weight:700">Tables · Mental sums · Shop maths</div></div><div style="font-size:54px">${dd?'✅':'🎯'}</div></div></button>
+ <div class="tiles">
+ ${tile('tables','✖️','Tables',LV[S.levels.tables])}${tile('sums','➕','Mental Sums',LV[S.levels.sums])}
+ ${tile('shop',st[1],'My Shop',st[2])}${tile('dad','⚔️','Challenge Dad',`${S.dad.win}–${S.dad.lose} so far`)}
+ ${tile('cards','🃏','Discovery Cards',`${S.cards.length}/${CARDS.length} found`)}${tile('rewards','🏅','Rewards',`${S.badges.length}/${BADGES.length} badges`)}
+ </div>
+ <div class="row" style="margin-top:14px"><button class="btn alt" id="parent">👨 Parent view</button><button class="btn alt" id="me" style="width:auto">⚙️</button></div>
+ ${S.mistakes.length?`<p class="mute" style="text-align:center;font-size:14px">${S.mistakes.length} tricky one${S.mistakes.length>1?'s':''} saved to practise again in your Daily Mix.</p>`:''}`;
+ $('#daily').onclick=()=>go(startDaily);
+ app.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{const k=b.dataset.go;if(k==='tables')go(tablePick);else if(k==='sums')go(play,{mode:'Mental sums',qs:Array.from({length:10},()=>makeQ('sums'))});else if(k==='shop')go(shop);else if(k==='dad')go(dadIntro);else if(k==='cards')go(album);else go(rewards)});
+ $('#parent').onclick=()=>go(pinGate);$('#me').onclick=()=>go(settings)}
+const tile=(k,ic,t,s)=>`<button class="tile" data-go="${k}"><span class="ic">${ic}</span><span><b>${t}</b><br><small>${esc(s)}</small></span></button>`;
+
+function tablePick(){app.innerHTML=`<button class="back" id="bk">← Home</button><h2 style="font-size:34px">Times tables</h2><p class="mute">Level: <span class="lvl">${LV[S.levels.tables]}</span> · pick one table or a mix</p>
+ <button class="btn warm" id="mix" style="margin:10px 0 14px">🎲 Mixed tables</button>
+ <div class="chips">${Array.from({length:19},(_,i)=>i+2).map(n=>`<button class="chip" data-n="${n}" style="min-width:56px">${n}×</button>`).join('')}</div>`;
+ $('#bk').onclick=()=>go(home);$('#mix').onclick=()=>go(play,{mode:'Tables mix',qs:Array.from({length:10},()=>makeQ('tables'))});
+ app.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>go(play,{mode:b.dataset.n+' times table',qs:Array.from({length:10},()=>makeQ('tables',null,'t'+b.dataset.n))}))}
+
+function startDaily(){const qs=[];const ms=S.mistakes.slice(0,3);ms.forEach(m=>qs.push(makeQ(m.topic,m.L,m.tag)));
+ const plan=['tables','tables','tables','sums','sums','sums','pl','pl','pl','tables'];while(qs.length<10)qs.push(makeQ(plan[qs.length]));
+ play({mode:'Daily Mix',daily:true,qs:shuffle(qs)})}
+
+function play(cfg){let i=0,score=0,t0=Date.now(),qStart,timerId,answered;let gained=0,stageUp=-1,lvUps=[];
+ function show(){answered=false;const q=cfg.qs[i];qStart=Date.now();
+  app.innerHTML=`<div class="row"><button class="back" id="bk">✕</button><div class="grow bar"><i style="width:${i/cfg.qs.length*100}%"></i></div><span class="pill">${i+1}/${cfg.qs.length}</span></div>
+  ${cfg.who?`<p style="text-align:center;font-weight:800;margin:6px 0 0">${esc(cfg.who)}'s turn</p>`:''}
+  ${q.story?`<div class="card" style="margin-top:14px"><div style="font-size:42px">${q.emoji}</div><p class="story">${esc(q.story)}</p><span class="lvl">${LV[q.level]} · Profit & Loss</span></div>`:`<div class="q">${esc(q.text)}</div><div class="qsub">${esc(q.sub)} · <span class="lvl">${LV[q.level]}</span></div>`}
+  ${cfg.dad?'':'<div class="timer"><i id="tm"></i></div>'}
+  <div class="opts">${q.options.map(o=>`<button class="opt" data-v="${o}">${q.unit==='₹'?'₹':''}${o}${q.unit==='%'?'%':''}</button>`).join('')}</div>
+  <div id="after"></div>`;
+  $('#bk').onclick=()=>{clearTimeout(timerId);go(cfg.dad?home:home)};
+  const tm=$('#tm');if(tm){tm.style.transition='none';tm.style.width='100%';requestAnimationFrame(()=>requestAnimationFrame(()=>{tm.style.transition='width 15s linear';tm.style.width='0%'}))}
+  app.querySelectorAll('.opt').forEach(b=>b.onclick=()=>answer(+b.dataset.v,b))}
+ function answer(v,btn){if(answered)return;answered=true;const q=cfg.qs[i],ms=Date.now()-qStart,ok=v===q.answer;const tm=$('#tm');if(tm){tm.style.transition='none';tm.style.width=getComputedStyle(tm).width}
+  app.querySelectorAll('.opt').forEach(b=>{b.disabled=true;if(+b.dataset.v===q.answer)b.classList.add('ok')});
+  if(cfg.dad){if(ok)score++;cfg.res.push({ok,ms});ok?sGood():sSoft();setTimeout(next,ok?500:900);return}
+  if(!S.profile)return;const lu=record(q,ok,ms);if(lu)lvUps.push(q.topic);
+  if(ok){if(!q.retry)score++;const fast=ms<6000;const n=fast?2:1;gained+=n;const su=addStars(n);if(su>-1)stageUp=su;confetti(40);sGood();
+   $('#after').innerHTML=`<div class="mascot"><div class="ava pop">${S.profile.avatar}</div><div class="bubble">${pick(CHEER_OK)} +${n} ⭐${fast?' (speed bonus!)':''}</div></div>`;save();setTimeout(next,1100)}
+  else{btn.classList.add('no');sSoft();save();
+   $('#after').innerHTML=`<div class="mascot"><div class="ava">${S.profile.avatar}</div><div class="bubble">${pick(CHEER_NO)}</div></div>
+   <div class="explain card">${q.steps.map((s,k)=>`<div class="step ${k===q.steps.length-1?'final':''}" style="animation-delay:${k*.9}s">${esc(s)}</div>`).join('')}
+   <div id="tr"></div><div class="row" style="margin-top:12px"><button class="btn alt" id="tb">💡 Quick trick</button><button class="btn" id="again">Try a similar one</button></div></div>`;
+   $('#tb').onclick=()=>{$('#tr').innerHTML=`<div class="trick step" style="opacity:1">${esc(q.trick)}</div>`;$('#tb').remove()};
+   $('#again').onclick=()=>{const s=makeQ(q.topic,q.level,q.tag);s.retry=true;cfg.qs.splice(i+1,0,s);next(true)};
+   setTimeout(()=>$('#after')&&$('#after').scrollIntoView({behavior:'smooth',block:'start'}),300)}}
+ function next(retry){i++;if(i<cfg.qs.length)show();else finish()}
+ function finish(){const secs=Math.round((Date.now()-t0)/1000);
+  if(cfg.dad)return cfg.done(score,secs);
+  const real=cfg.qs.filter(q=>!q.retry).length;
+  S.sessions.push({d:today(),ts:Date.now(),mode:cfg.mode,score,total:real,secs});if(S.sessions.length>300)S.sessions.shift();
+  let card=null;if(cfg.daily){streakTouch();const first=!(S.daily.date===today()&&S.daily.done);S.daily={date:today(),done:true};if(first){gained+=5;addStars(5);const left=CARDS.map((_,k)=>k).filter(k=>!S.cards.includes(k));if(left.length){card=pick(left);S.cards.push(card);if(S.cards.length>=10)award('cards10')}}}
+  if(score===real&&real>=10)award('perfect');save();
+  const pct=Math.round(score/real*100);
+  app.innerHTML=`<div class="stack" style="text-align:center;padding-top:20px"><div class="big">${pct>=80?'🏆':pct>=50?'💪':'🌱'}</div>
+  <h1 style="font-size:40px">${pct>=80?'Amazing!':pct>=50?'Great effort!':'Every try counts!'}</h1>
+  <div class="stat"><div><b>${score}/${real}</b><small>right first time</small></div><div><b>+${gained}</b><small>stars</small></div><div><b>${Math.floor(secs/60)}:${String(secs%60).padStart(2,'0')}</b><small>time</small></div></div>
+  ${lvUps.map(t=>`<div class="card"><b>Level up!</b> ${TOP[t]} → <span class="lvl">${LV[S.levels[t]]}</span></div>`).join('')}
+  ${stageUp>-1?`<div class="card"><div class="shop" style="font-size:64px">${SHOP[stageUp][1]}</div><b>Your business grew into a ${SHOP[stageUp][2]}!</b></div>`:''}
+  ${card!=null?`<p class="mute">You unlocked a Discovery Card — tap to flip!</p>${cardHtml(card)}`:''}
+  <a class="btn warm" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(report(cfg.mode,score,real,secs))}">📲 Send my score to Dad</a>
+  <button class="btn alt" id="hm">Back home</button></div>`;
+  confetti(pct>=50?120:40);sWin();bindFlip();$('#hm').onclick=()=>go(home);flushBadges()}
+ show()}
+
+function report(mode,score,total,secs){return `${S.profile.avatar} ${S.profile.name}'s MathQuest update\n${mode}: ${score}/${total} correct in ${Math.round(secs/60)||1} min\n⭐ ${S.stars} stars · 🔥 ${S.streak.n}-day streak\nLevels — Tables: ${LV[S.levels.tables]}, Sums: ${LV[S.levels.sums]}, Shop: ${LV[S.levels.pl]}`}
+
+function cardHtml(k){const c=CARDS[k];return`<div class="flip" data-flip><div class="in"><div class="face f"><div class="big">❓</div>${CATS[c[0]]}<div style="font-size:15px;opacity:.7">Tap to reveal</div></div><div class="face b"><div style="font-size:44px">${c[1]}</div><p style="font-weight:700;margin:8px 0">${esc(c[2])}</p>${c[3]?`<div class="trick" style="font-size:14px">${esc(c[3])}</div>`:''}</div></div></div>`}
+function bindFlip(){app.querySelectorAll('[data-flip]').forEach(f=>f.onclick=()=>{f.classList.add('on');sGood()})}
+
+function album(){const by={};CARDS.forEach((c,k)=>(by[c[0]]=by[c[0]]||[]).push(k));
+ app.innerHTML=`<button class="back" id="bk">← Home</button><h2 style="font-size:34px">Discovery Cards</h2><p class="mute">Finish your Daily Mix to unlock a new card each day. ${S.cards.length}/${CARDS.length} collected.</p>
+ ${Object.keys(by).map(cat=>`<h3 style="margin:16px 0 8px">${CATS[cat]}</h3><div class="album">${by[cat].map(k=>S.cards.includes(k)?`<button class="dc" data-k="${k}"><div class="e">${CARDS[k][1]}</div>Read</button>`:`<div class="dc lock"><div class="e">🔒</div>Locked</div>`).join('')}</div>`).join('')}`;
+ $('#bk').onclick=()=>go(home);
+ app.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{const c=CARDS[+b.dataset.k];overlay(`<div style="font-size:54px">${c[1]}</div><span class="lvl">${CATS[c[0]]}</span><p style="font-weight:700;font-size:17px">${esc(c[2])}</p>${c[3]?`<div class="trick">${esc(c[3])}</div>`:''}<button class="btn" id="ok">Cool!</button>`)})}
+
+function rewards(){app.innerHTML=`<button class="back" id="bk">← Home</button><h2 style="font-size:34px">Rewards</h2>
+ <div class="stat" style="margin:12px 0"><div><b>⭐ ${S.stars}</b><small>stars</small></div><div><b>🔥 ${S.streak.n}</b><small>day streak</small></div><div><b>${S.badges.length}</b><small>badges</small></div></div>
+ <h3 style="margin:14px 0 8px">Your levels</h3><div class="card">${['tables','sums','pl'].map(t=>{const r=S.recent[t];return`<div class="hb"><span>${TOP[t]}</span><div class="bar"><i style="width:${(S.levels[t]+(r.filter(Boolean).length/10))/3*100}%"></i></div><span class="r lvl">${LV[S.levels[t]].slice(0,5)}</span></div>`}).join('')}<p class="mute" style="font-size:13px;margin:10px 0 0">Get 8 of your last 10 right in a topic to level up.</p></div>
+ <h3 style="margin:16px 0 8px">Badges</h3><div class="badges">${BADGES.map(b=>`<div class="bd ${S.badges.includes(b[0])?'':'lock'}"><div class="e">${b[1]}</div>${esc(b[2])}</div>`).join('')}</div>`;
+ $('#bk').onclick=()=>go(home)}
+
+function shop(){const s=shopStage(),cur=SHOP[s],nx=SHOP[s+1];const pr=nx?(S.earned-cur[0])/(nx[0]-cur[0])*100:100;
+ app.innerHTML=`<button class="back" id="bk">← Home</button><div class="card" style="text-align:center"><div class="shop">${cur[1]}</div><h2 style="font-size:32px">${esc(S.profile.name)}'s ${cur[2]}</h2>
+ ${nx?`<p class="mute">${nx[0]-S.earned} more stars to grow into a <b>${nx[2]}</b> ${nx[1]}</p><div class="bar"><i style="width:${pr}%"></i></div>`:'<p>You built the Mega Mall. Legend!</p>'}</div>
+ <div class="row" style="justify-content:space-between;margin:14px 0 4px">${SHOP.map((x,k)=>`<span style="font-size:28px;opacity:${k<=s?1:.3}">${x[1]}</span>`).join('')}</div>
+ <p class="mute">Run your shop: work out costs, prices and profits. Level: <span class="lvl">${LV[S.levels.pl]}</span></p>
+ <button class="btn warm" id="op">Open the shop (10 customers)</button>`;
+ $('#bk').onclick=()=>go(home);$('#op').onclick=()=>go(play,{mode:'Shop round',qs:Array.from({length:10},()=>makeQ('pl'))})}
+
+function dadIntro(){app.innerHTML=`<button class="back" id="bk">← Home</button><h2 style="font-size:34px">Challenge Dad ⚔️</h2>
+ <p class="mute">Same 8 questions for both of you. Most correct wins; if it's a tie, the faster one wins. ${esc(S.profile.name)} goes first, then pass the phone to Dad.</p>
+ <div class="card dad" style="margin:14px 0"><div><span class="big">${S.profile.avatar}</span><b>${S.dad.win}</b>wins</div><div class="mute">vs</div><div><span class="big">👨</span><b>${S.dad.lose}</b>wins</div></div>
+ <button class="btn warm" id="st">Start the battle</button>`;
+ $('#bk').onclick=()=>go(home);
+ $('#st').onclick=()=>{const L=Math.max(S.levels.tables,S.levels.sums,S.levels.pl);const qs=['tables','sums','pl','tables','sums','tables','pl','sums'].map(t=>makeQ(t,Math.max(L,1)));const res={};
+  const turn=(who,key,then)=>play({mode:'Challenge Dad',dad:true,who,res:[],qs:qs.map(q=>({...q,options:shuffle([...q.options])})),done:(sc,secs)=>{res[key]={sc,secs};then()}});
+  turn(S.profile.name,'me',()=>{app.innerHTML=`<div style="text-align:center;padding-top:60px" class="stack"><div class="big">📱➡️👨</div><h2 style="font-size:34px">Pass the phone to Dad!</h2><p class="mute">No peeking at ${esc(S.profile.name)}'s score.</p><button class="btn warm" id="dg">I'm Dad — start</button></div>`;
+   $('#dg').onclick=()=>turn('Dad','dad',()=>{const a=res.me,b=res.dad;const w=a.sc>b.sc||(a.sc===b.sc&&a.secs<b.secs)?'me':(a.sc===b.sc&&a.secs===b.secs?'tie':'dad');
+    if(w==='me'){S.dad.win++;addStars(10);award('dad')}else if(w==='dad')S.dad.lose++;else S.dad.tie++;S.sessions.push({d:today(),ts:Date.now(),mode:'Challenge Dad',score:a.sc,total:8,secs:a.secs});save();
+    app.innerHTML=`<div class="stack" style="text-align:center;padding-top:20px"><div class="big">${w==='me'?'🏆':w==='dad'?'👨‍🏫':'🤝'}</div><h1 style="font-size:36px">${w==='me'?esc(S.profile.name)+' wins! +10 ⭐':w==='dad'?'Dad wins this time!':'It\'s a tie!'}</h1>
+    <div class="card dad"><div><span class="big">${S.profile.avatar}</span><b>${a.sc}/8</b>${a.secs}s</div><div class="mute">vs</div><div><span class="big">👨</span><b>${b.sc}/8</b>${b.secs}s</div></div>
+    <button class="btn warm" id="re">Rematch</button><button class="btn alt" id="hm">Home</button></div>`;
+    confetti(w==='me'?150:50);sWin();$('#re').onclick=()=>go(dadIntro);$('#hm').onclick=()=>go(home);flushBadges()})})}}
+
+function settings(){app.innerHTML=`<button class="back" id="bk">← Home</button><h2 style="font-size:34px">My settings</h2>
+ <div class="card stack"><b>Avatar</b><div class="chips">${AVAS.map(a=>`<button class="chip ${a===S.profile.avatar?'on':''}" data-a="${a}" style="font-size:24px">${a}</button>`).join('')}</div>
+ <b>Theme</b><div class="chips">${THEMES.map(([k,n])=>`<button class="chip ${k===S.profile.theme?'on':''}" data-t="${k}">${n}</button>`).join('')}</div>
+ <b>Sound</b><button class="chip ${S.muted?'':'on'}" id="snd">${S.muted?'🔇 Off':'🔊 On'}</button></div>`;
+ $('#bk').onclick=()=>go(home);
+ app.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{S.profile.avatar=b.dataset.a;save();settings()});
+ app.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{S.profile.theme=b.dataset.t;save();setTheme();settings()});
+ $('#snd').onclick=()=>{S.muted=!S.muted;save();settings()}}
+
+function pinGate(){let v='';const draw=()=>{app.innerHTML=`<button class="back" id="bk">← Home</button><div class="stack" style="text-align:center;padding-top:20px"><div class="big">🔐</div><h2 style="font-size:30px">Parent view</h2><p class="mute">Enter PIN (starts as 1234 — change it inside)</p>
+ <div class="disp" style="font-size:40px;letter-spacing:12px">${'●'.repeat(v.length)}${'○'.repeat(4-v.length)}</div><p id="err" style="color:var(--bad);min-height:24px"></p>
+ <div class="opts" style="grid-template-columns:repeat(3,1fr)">${[1,2,3,4,5,6,7,8,9,'',0,'⌫'].map(k=>k===''?'<span></span>':`<button class="opt" data-k="${k}">${k}</button>`).join('')}</div></div>`;
+ $('#bk').onclick=()=>go(home);
+ app.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{const k=b.dataset.k;if(k==='⌫')v=v.slice(0,-1);else if(v.length<4)v+=k;if(v.length===4){if(v===S.pin)return go(parent);draw();v='';$('#err').textContent='Wrong PIN';return}draw()})};draw()}
+
+function parent(){const L=S.log,n=L.length,ok=L.filter(x=>x.ok).length;const acc=n?Math.round(ok/n*100):0;
+ const days=[];for(let k=6;k>=0;k--){const d=new Date();d.setDate(d.getDate()-k);const key=dayKey(d);const dl=L.filter(x=>x.d===key);days.push({lab:d.toLocaleDateString('en-IN',{weekday:'short'}).slice(0,2),n:dl.length,ok:dl.filter(x=>x.ok).length,min:Math.round(dl.reduce((s,x)=>s+Math.min(x.ms,60000),0)/60000)})}
+ const mx=Math.max(10,...days.map(d=>d.n));const wk=days.reduce((s,d)=>s+d.min,0);
+ const tags={};L.slice(-600).forEach(x=>{(tags[x.tag]=tags[x.tag]||{n:0,ok:0}).n++;if(x.ok)tags[x.tag].ok++});
+ const nm=t=>t.startsWith('t')?t.slice(1)+' times table':({'pl-profit':'Finding profit','pl-loss':'Finding loss','pl-sp':'Selling price','pl-sp%':'Price for a profit %','pl-pct':'Profit %','pl-loss%':'Loss %','pl-cp':'Finding cost price','sum-minus':'Sums with minus'}[t]||('Mental sums ('+LV[+t.slice(-1)]+')'));
+ const weak=Object.entries(tags).filter(([,v])=>v.n>=3).map(([k,v])=>[k,v.ok/v.n,v.n]).sort((a,b)=>a[1]-b[1]).slice(0,5);
+ const tp=['tables','sums','pl'].map(t=>{const x=L.filter(y=>y.topic===t);return[t,x.length,x.length?Math.round(x.filter(y=>y.ok).length/x.length*100):0]});
+ app.innerHTML=`<button class="back" id="bk">← Home</button><h2 style="font-size:32px">${esc(S.profile.name)}'s progress</h2>
+ <div class="stat" style="margin:12px 0"><div><b>${acc}%</b><small>accuracy</small></div><div><b>${n}</b><small>questions</small></div><div><b>${wk}m</b><small>this week</small></div></div>
+ <div class="card"><b>Last 7 days</b> <span class="mute" style="font-size:13px">· answered (teal) and missed (red)</span><div class="chart">${days.map(d=>`<div class="c"><span>${d.n||''}</span><i class="w" style="height:${(d.n-d.ok)/mx*100}%"></i><i style="height:${d.ok/mx*100}%;margin-top:-4px"></i><span>${d.lab}</span></div>`).join('')}</div></div>
+ <div class="card" style="margin-top:12px"><b>By topic</b>${tp.map(([t,c,a])=>`<div class="hb"><span>${TOP[t]}</span><div class="bar"><i style="width:${a}%"></i></div><span class="r">${c?a+'%':'—'}</span></div><div class="mute" style="font-size:12px;margin-left:0">${LV[S.levels[t]]} · ${c} answered</div>`).join('')}</div>
+ <div class="card" style="margin-top:12px"><b>Needs practice</b>${weak.length?weak.map(([k,r,c])=>`<div class="hb"><span>${esc(nm(k))}</span><div class="bar"><i style="width:${Math.round(r*100)}%;background:${r<.6?'var(--bad)':'var(--c)'}"></i></div><span class="r">${Math.round(r*100)}%</span></div>`).join(''):'<p class="mute">Not enough answers yet — check back after a few days of play.</p>'}</div>
+ <div class="card" style="margin-top:12px"><b>Recent sessions</b>${S.sessions.slice(-6).reverse().map(s=>`<div class="row" style="justify-content:space-between;margin-top:8px;font-size:14px"><span>${esc(s.mode)}<br><small class="mute">${new Date(s.ts).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})}</small></span><b>${s.score}/${s.total}</b></div>`).join('')||'<p class="mute">No sessions yet.</p>'}</div>
+ <div class="card stack" style="margin-top:12px"><b>Settings</b><div class="row"><input class="inp" id="np" inputmode="numeric" maxlength="4" placeholder="New 4-digit PIN"><button class="btn" id="sp" style="width:auto">Save</button></div><p id="pm" class="mute" style="margin:0;min-height:20px"></p>
+ <a class="btn warm" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(report('Overall',ok,n,wk*60)+`\nAccuracy: ${acc}% · Week: ${wk} min`)}">📲 Share report on WhatsApp</a>
+ <button class="btn alt" id="rs">Reset all progress</button></div>`;
+ $('#bk').onclick=()=>go(home);
+ $('#sp').onclick=()=>{const p=$('#np').value.trim();if(/^\d{4}$/.test(p)){S.pin=p;save();$('#pm').textContent='PIN saved.'}else $('#pm').textContent='Use exactly 4 digits.'};
+ $('#rs').onclick=()=>overlay(`<h2>Reset everything?</h2><p class="mute">This clears stars, levels, cards and history on this phone.</p><button class="btn warm" id="yes">Yes, reset</button><button class="btn alt" id="ok">Cancel</button>`);
+ document.addEventListener('click',function h(e){if(e.target&&e.target.id==='yes'){document.removeEventListener('click',h);S=blank();save();document.querySelector('.overlay')?.remove();onboard()}})}
+
+S.profile?home():onboard();
+try{if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
+}
+</script>
+</body>
+</html>
