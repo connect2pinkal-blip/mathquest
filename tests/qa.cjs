@@ -1,0 +1,71 @@
+// MathQuest automated QA: plays through every screen on 3 phone sizes and fails on any error.
+const { chromium } = require('playwright');
+const path = require('path');
+const URL = 'file://' + path.resolve(__dirname, '..', 'index.html');
+const SIZES = [[360, 740, 'small Android'], [390, 844, 'iPhone'], [412, 915, 'large Android']];
+(async () => {
+  const b = await chromium.launch(); const problems = [];
+  for (const [w, h, name] of SIZES) {
+    const p = await b.newPage({ viewport: { width: w, height: h }, hasTouch: true, isMobile: true });
+    const fail = m => problems.push(`[${name}] ${m}`);
+    p.on('pageerror', e => fail('JS error: ' + e.message));
+    p.on('console', m => { if (m.type() === 'error' && !/fonts\.g/.test(m.text())) fail('console: ' + m.text()); });
+    const overflow = async where => { const o = await p.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1); if (o) fail('screen wider than phone on ' + where); };
+    await p.goto(URL);
+    await p.fill('#nm', 'Tester'); await p.click('#go'); await overflow('home');
+    // Daily Mix: answer, use trick, retry and skip paths
+    await p.click('#daily');
+    for (let k = 0; k < 60; k++) {
+      if (await p.$('#hm')) break;
+      const o = await p.$$('.opt'); if (!o.length) { await p.waitForTimeout(200); continue; }
+      const t = await Promise.all(o.map(x => x.innerText()));
+      if (new Set(t).size !== 4) fail('maths options not 4 unique: ' + t.join('|'));
+      await o[k % 4].click(); await p.waitForTimeout(200);
+      if (await p.$('#skip')) { if (k % 3 === 0) await p.click('#tb'); await overflow('explanation'); await p.click(k % 2 ? '#again' : '#skip'); }
+      else await p.waitForTimeout(1150);
+    }
+    if (!await p.$('#hm')) fail('Daily Mix never finished');
+    await overflow('results'); while (await p.$('.overlay #ok')) await p.click('.overlay #ok');
+    await p.click('#hm');
+    // Tables, sums, shop, challenge dad
+    await p.click('[data-go=tables]'); await p.click('[data-n="7"]'); await (await p.$$('.opt'))[0].click(); await p.waitForTimeout(300); await p.click('#bk');
+    await p.click('[data-go=sums]'); await (await p.$$('.opt'))[0].click(); await p.waitForTimeout(300); await p.click('#bk');
+    await p.click('[data-go=shop]'); await overflow('shop'); await p.click('#op'); await (await p.$$('.opt'))[0].click(); await p.waitForTimeout(300); await p.click('#bk');
+    await p.click('[data-go=dad]'); await p.click('#st');
+    for (let k = 0; k < 8; k++) { await (await p.$$('.opt'))[0].click(); await p.waitForTimeout(950); }
+    await p.click('#dg'); for (let k = 0; k < 8; k++) { await (await p.$$('.opt'))[1].click(); await p.waitForTimeout(950); }
+    if (!await p.$('#re')) fail('Challenge Dad result missing'); while (await p.$('.overlay #ok')) await p.click('.overlay #ok'); await p.click('#hm');
+    // World Explorer: every mode
+    for (const m of ['flag', 'capital', 'border', 'money', 'size', 'famous', 'india', 'mix']) {
+      await p.click('[data-go=world]'); await p.click(`[data-m=${m}]`);
+      for (let k = 0; k < 10; k++) {
+        const o = await p.$$('.gopt'); const t = await Promise.all(o.map(x => x.innerText()));
+        const expect = t.length === 2 ? 2 : 4;
+        if (new Set(t).size !== t.length || t.length !== expect) fail(`${m} options wrong: ${t.join('|')}`);
+        if (m !== 'size' && m !== 'mix' && t.length !== 4) fail(`${m} should have 4 options`);
+        await o[k % t.length].click(); await p.waitForTimeout(120);
+        if (!await p.$('.cc')) fail(`${m}: no learning card after answer`);
+        await overflow('world ' + m); await p.click('#nx');
+      }
+      while (await p.$('.overlay #ok')) await p.click('.overlay #ok'); await p.click('#hm');
+    }
+    await p.click('[data-go=world]'); await p.click('#pp');
+    for (const f of ['Asia', 'Africa', 'Europe', 'North America', 'South America', 'Oceania', 'India', 'All']) await p.click(`[data-f="${f}"]`);
+    const flags = await p.$$('[data-c]'); if (flags.length < 40) fail('passport shows too few countries');
+    await flags[0].click(); await p.click('.overlay #ok'); await p.click('#bk'); await p.click('#bk');
+    // Cards, rewards, settings, parent view
+    await p.click('[data-go=cards]'); await overflow('cards'); await p.click('#bk');
+    await p.click('[data-go=rewards]'); await overflow('rewards'); await p.click('#bk');
+    await p.click('#me'); for (const t of ['ocean', 'sunset', 'neon', 'galaxy']) await p.click(`[data-t=${t}]`); await p.click('#bk');
+    await p.click('#parent'); for (const k of '0000') await p.click(`[data-k="${k}"]`);
+    if (!/Wrong PIN/.test(await p.innerText('#err'))) fail('wrong PIN accepted');
+    for (const k of '1234') await p.click(`[data-k="${k}"]`); await overflow('parent view');
+    if (!await p.$('.hm')) fail('heatmap missing');
+    // data survives a reload
+    await p.reload(); const hi = await p.innerText('.top'); if (!/Tester/.test(hi)) fail('progress not saved after reload');
+    await p.close();
+  }
+  await b.close();
+  if (problems.length) { console.error('QA FAILED:\n' + problems.join('\n')); process.exit(1); }
+  console.log('QA PASSED on ' + SIZES.map(s => s[2]).join(', '));
+})().catch(e => { console.error('QA CRASHED: ' + e.message); process.exit(1); });

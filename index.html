@@ -120,6 +120,7 @@ a.btn{display:block;text-align:center;text-decoration:none}
 <script>
 {
 /* ---------- storage ---------- */
+const VERSION='1.1.1';const CHANNEL=/beta/i.test(document.title)?'Beta':'';
 const KEY='mathquest_v1';
 const blank=()=>({profile:null,stars:0,earned:0,streak:{n:0,last:''},levels:{tables:0,sums:0,pl:0},recent:{tables:[],sums:[],pl:[]},log:[],mistakes:[],cards:[],daily:{date:'',done:false},sessions:[],badges:[],dad:{win:0,lose:0,tie:0},pin:'1234',muted:false,tgroups:1,facts:{},geo:{stamps:{},st:{},india:0}});
 let S;try{S=Object.assign(blank(),JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){S=blank()}
@@ -258,7 +259,7 @@ const C=[
 ['Poland','🇵🇱','Warsaw','Europe',312696,['Polish'],'Polish złoty (zł)',['Germany','Czechia','Slovakia','Ukraine','Belarus','Lithuania','Russia'],[['Marie Curie','scientist, first woman to win a Nobel Prize — and won two'],['Robert Lewandowski','footballer']],'Marie Curie was born in Warsaw and named the element polonium after Poland.'],
 ['Greece','🇬🇷','Athens','Europe',131957,['Greek'],'Euro (€)',['Albania','North Macedonia','Bulgaria','Turkey'],[['Giannis Antetokounmpo','basketball star, "the Greek Freak"']],'The Olympic Games began in Greece nearly 2,800 years ago.'],
 ['Iceland','🇮🇸','Reykjavík','Europe',103000,['Icelandic'],'Icelandic króna (kr)',[],[],'Iceland has volcanoes and glaciers side by side — and almost no mosquitoes.'],
-['Russia','🇷🇺','Moscow','Europe & Asia',17098246,['Russian'],'Russian rouble (₽)',['Norway','Finland','Estonia','Latvia','Belarus','Ukraine','Georgia','Azerbaijan','Kazakhstan','China','Mongolia','North Korea'],[['Yuri Gagarin','first person in space (1961)'],['Dmitri Mendeleev','created the periodic table']],'Russia is the biggest country in the world and spans 11 time zones.'],
+['Russia','🇷🇺','Moscow','Europe & Asia',17098246,['Russian'],'Russian rouble (₽)',['Norway','Finland','Estonia','Latvia','Lithuania','Poland','Belarus','Ukraine','Georgia','Azerbaijan','Kazakhstan','China','Mongolia','North Korea'],[['Yuri Gagarin','first person in space (1961)'],['Dmitri Mendeleev','created the periodic table']],'Russia is the biggest country in the world and spans 11 time zones.'],
 ['Turkey','🇹🇷','Ankara','Europe & Asia',783562,['Turkish'],'Turkish lira (₺)',['Greece','Bulgaria','Georgia','Armenia','Azerbaijan','Iran','Iraq','Syria'],[],'Its biggest city, Istanbul, sits on two continents — but the capital is Ankara.'],
 ['Egypt','🇪🇬','Cairo','Africa',1002450,['Arabic'],'Egyptian pound (£)',['Libya','Sudan','Israel'],[['Mohamed Salah','footballer, "the Egyptian King"']],'The Great Pyramid of Giza is the only one of the Seven Wonders of the Ancient World still standing.'],
 ['Kenya','🇰🇪','Nairobi','Africa',580367,['Swahili','English'],'Kenyan shilling (KSh)',['Ethiopia','Somalia','South Sudan','Uganda','Tanzania'],[['Eliud Kipchoge','first person to run a marathon in under 2 hours']],'Every year over a million wildebeest cross between Kenya and Tanzania in the Great Migration.'],
@@ -531,7 +532,7 @@ function dadIntro(){app.innerHTML=`<button class="back" id="bk">← Home</button
 function settings(){app.innerHTML=`<button class="back" id="bk">← Home</button><h2 style="font-size:34px">My settings</h2>
  <div class="card stack"><b>Avatar</b><div class="chips">${AVAS.map(a=>`<button class="chip ${a===S.profile.avatar?'on':''}" data-a="${a}" style="font-size:24px">${a}</button>`).join('')}</div>
  <b>Theme</b><div class="chips">${THEMES.map(([k,n])=>`<button class="chip ${k===S.profile.theme?'on':''}" data-t="${k}">${n}</button>`).join('')}</div>
- <b>Sound</b><button class="chip ${S.muted?'':'on'}" id="snd">${S.muted?'🔇 Off':'🔊 On'}</button></div>`;
+ <b>Sound</b><button class="chip ${S.muted?'':'on'}" id="snd">${S.muted?'🔇 Off':'🔊 On'}</button></div><p class="mute" style="text-align:center;font-size:13px">MathQuest ${CHANNEL} v${VERSION}</p>`;
  $('#bk').onclick=()=>go(home);
  app.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{S.profile.avatar=b.dataset.a;save();settings()});
  app.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{S.profile.theme=b.dataset.t;save();setTheme();settings()});
