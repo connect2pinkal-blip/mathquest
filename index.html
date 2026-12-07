@@ -108,6 +108,8 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--c);outline-offs
 .dad{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:center;text-align:center}
 .dad b{font-family:"Baloo 2";font-size:40px;display:block}
 a.btn{display:block;text-align:center;text-decoration:none}
+.rv{display:flex;gap:10px;align-items:flex-start;text-align:left;padding:8px 0;border-top:1px solid rgba(255,255,255,.08);font-size:14px}.rv small{font-size:13px}
+textarea.inp{font:inherit;font-size:17px}
 .tile.wide{grid-column:1/-1;min-height:84px;flex-direction:row;align-items:center;gap:12px;justify-content:flex-start}
 .gopts{display:grid;gap:10px;margin-top:16px}
 .gopt{background:var(--card);border-radius:18px;min-height:58px;padding:10px 14px;font-weight:800;font-size:18px;box-shadow:0 6px 0 rgba(0,0,0,.2);transition:background .2s,transform .12s}
@@ -120,9 +122,9 @@ a.btn{display:block;text-align:center;text-decoration:none}
 <script>
 {
 /* ---------- storage ---------- */
-const VERSION='1.1.1';const CHANNEL=/beta/i.test(document.title)?'Beta':'';
+const VERSION='1.2.0';const CHANNEL=/beta/i.test(document.title)?'Beta':'';
 const KEY='mathquest_v1';
-const blank=()=>({profile:null,stars:0,earned:0,streak:{n:0,last:''},levels:{tables:0,sums:0,pl:0},recent:{tables:[],sums:[],pl:[]},log:[],mistakes:[],cards:[],daily:{date:'',done:false},sessions:[],badges:[],dad:{win:0,lose:0,tie:0},pin:'1234',muted:false,tgroups:1,facts:{},geo:{stamps:{},st:{},india:0}});
+const blank=()=>({profile:null,stars:0,earned:0,streak:{n:0,last:''},levels:{tables:0,sums:0,pl:0},recent:{tables:[],sums:[],pl:[]},log:[],mistakes:[],cards:[],daily:{date:'',done:false},sessions:[],badges:[],dad:{win:0,lose:0,tie:0},pin:'1234',muted:false,tgroups:1,facts:{},geo:{stamps:{},st:{},india:0},words:{},wordDay:{date:'',list:[],done:false},wordOrder:null});
 let S;try{S=Object.assign(blank(),JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){S=blank()}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
@@ -132,7 +134,7 @@ const R=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
 const pick=a=>a[Math.floor(Math.random()*a.length)];
 const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 const LV=['Beginner','Intermediate','Advanced'];
-const TOP={tables:'Times tables',sums:'Mental sums',pl:'Profit & Loss',geo:'World & India'};
+const TOP={tables:'Times tables',sums:'Mental sums',pl:'Profit & Loss',geo:'World & India',words:'Word Power'};
 const $=s=>document.querySelector(s);
 const app=$('#app');
 
@@ -210,7 +212,7 @@ const CARDS=[
 ['maths','🍕','A pizza with radius z and thickness a has volume pi·z·z·a — it literally spells "pizza"!','']];
 const CATS={space:'Space',earth:'Earth',science:'Science',body:'Human body',animals:'Animals',tech:'Technology',maths:'Maths magic'};
 const SHOP=[[0,'🍋','Lemonade Stall'],[40,'🥨','Snack Kiosk'],[120,'🏪','Corner Shop'],[260,'🛒','Supermarket'],[480,'🏬','Department Store'],[800,'🏙️','Mega Mall']];
-const BADGES=[['first','🌱','First correct answer'],['perfect','💯','Perfect 10/10'],['streak3','🔥','3-day streak'],['streak7','🌟','7-day streak'],['lv-tables','✖️','Tables level up'],['lv-sums','➕','Sums level up'],['lv-pl','💰','Shop level up'],['dad','🏆','Beat Dad'],['s100','⭐','100 stars'],['cards10','🃏','10 Discovery cards'],['shop3','🏪','Opened a Corner Shop'],['mall','🏙️','Built the Mall'],['unlock','🔓','Unlocked new tables'],['week5','📅','5 days in one week'],['geo10','🛂','10 passport stamps'],['geoall','🌍','Stamps on every continent'],['india','🗺️','10 India Explorer answers']];
+const BADGES=[['first','🌱','First correct answer'],['perfect','💯','Perfect 10/10'],['streak3','🔥','3-day streak'],['streak7','🌟','7-day streak'],['lv-tables','✖️','Tables level up'],['lv-sums','➕','Sums level up'],['lv-pl','💰','Shop level up'],['dad','🏆','Beat Dad'],['s100','⭐','100 stars'],['cards10','🃏','10 Discovery cards'],['shop3','🏪','Opened a Corner Shop'],['mall','🏙️','Built the Mall'],['unlock','🔓','Unlocked new tables'],['week5','📅','5 days in one week'],['geo10','🛂','10 passport stamps'],['geoall','🌍','Stamps on every continent'],['india','🗺️','10 India Explorer answers'],['sentence','✍️','First sentence written'],['words10','📚','10 words learned'],['words-master','🧠','10 words mastered']];
 const AVAS=['🦊','🐼','🦄','🐯','🐧','🐙','🦉','🐬','🐱','🦋'];
 const THEMES=[['galaxy','Galaxy'],['ocean','Ocean'],['sunset','Sunset'],['neon','Neon']];
 const CHEER_OK=['Nice one!','You\'re on fire!','Sharp brain!','Smooth!','Boom — got it!','That was quick!'];
@@ -398,6 +400,217 @@ let unlockMsg='';
 function checkUnlock(){const g=S.tgroups||1;if(g>=TG.length)return;let m=0,t=0;pool().forEach(a=>{for(let b=1;b<=10;b++){t++;if(mastered(S.facts[fk(a,b)]))m++}});if(m/t>=.65){S.tgroups=g+1;unlockMsg=TG[g].join(' & ');award('unlock')}}
 function weekDays(){const d=new Date(),dow=(d.getDay()+6)%7,keys=new Set();for(let k=0;k<=dow;k++){const x=new Date();x.setDate(x.getDate()-k);keys.add(dayKey(x))}return new Set(S.log.filter(l=>keys.has(l.d)).map(l=>l.d)).size}
 
+/* ---------- word power ---------- */
+// word, part of speech, meaning, example, synonym, antonym, other forms, usage tip
+const W=[
+['meticulous','adjective','very careful about every small detail','She kept a meticulous record of every rupee she spent.','thorough','careless',['meticulously'],''],
+['resilient','adjective','able to recover quickly after something difficult','The resilient team came back to win after losing the first two matches.','tough','fragile',['resilience'],''],
+['ambiguous','adjective','can be understood in more than one way','His reply was so ambiguous that nobody knew if he was coming.','unclear','clear',[],''],
+['benevolent','adjective','kind and wanting to help others','A benevolent stranger paid for the old man\'s groceries.','kind','cruel',[],''],
+['candid','adjective','honest and direct, even if the truth is hard','Thank you for your candid feedback on my drawing.','frank','evasive',['candidly'],''],
+['diligent','adjective','working hard and carefully','Diligent students revise a little every day.','hardworking','lazy',['diligently','diligence'],''],
+['eloquent','adjective','speaking or writing clearly and beautifully','Her eloquent speech made the whole hall clap.','expressive','inarticulate',['eloquently'],''],
+['frugal','adjective','careful not to waste money','Being frugal with her pocket money helped her buy a new bike.','thrifty','wasteful',[],''],
+['gregarious','adjective','enjoying being with lots of people','My gregarious cousin makes friends wherever she goes.','sociable','shy',[],''],
+['inevitable','adjective','certain to happen','If you don\'t charge your phone, it is inevitable that it will die.','unavoidable','avoidable',['inevitably'],''],
+['lethargic','adjective','tired and lacking energy','I felt lethargic after eating too much at the wedding.','sluggish','energetic',[],''],
+['novice','noun','someone who is new to an activity','As a novice at chess, I lost my first ten games.','beginner','expert',['novices'],''],
+['obsolete','adjective','no longer used because something newer exists','CDs are almost obsolete now that we stream music.','outdated','modern',[],''],
+['persevere','verb','to keep trying even when something is hard','If you persevere, you will finally solve the puzzle.','persist','give up',['persevered','perseveres','persevering','perseverance'],'Persevere often goes with "with" or "through": persevere with your practice.'],
+['pragmatic','adjective','practical and sensible','Taking an umbrella was a pragmatic choice on a cloudy day.','practical','idealistic',[],''],
+['reluctant','adjective','not wanting to do something','He was reluctant to jump into the cold pool.','unwilling','eager',['reluctantly','reluctance'],'Use "reluctant to + action": reluctant to share.'],
+['scrutinize','verb','to look at something very carefully','The judge will scrutinize every painting before choosing a winner.','examine','ignore',['scrutinise','scrutinized','scrutinised','scrutinizes','scrutinizing'],''],
+['tenacious','adjective','not giving up easily','The tenacious puppy pulled the rope until it won.','determined','weak-willed',['tenacity'],''],
+['ubiquitous','adjective','found everywhere','Smartphones have become ubiquitous in schools.','everywhere','rare',[],''],
+['vivid','adjective','very bright, clear or full of detail','She had a vivid dream about flying over the ocean.','bright','dull',['vividly'],''],
+['wary','adjective','careful because something might be dangerous','Be wary of messages from strangers online.','cautious','trusting',['warily'],'Use "wary of": wary of strangers.'],
+['zealous','adjective','full of energy and enthusiasm for something','The zealous fans painted their faces in team colours.','passionate','indifferent',['zeal'],''],
+['abundant','adjective','more than enough','Mangoes are abundant in India every summer.','plentiful','scarce',['abundance'],''],
+['adamant','adjective','refusing to change your mind','She was adamant that she had locked the door.','firm','flexible',[],''],
+['adversity','noun','a very difficult or unlucky situation','Mary Kom faced great adversity before becoming a champion.','hardship','good fortune',[],''],
+['anticipate','verb','to expect something and get ready for it','We anticipate a big crowd at the school fair.','expect','be surprised',['anticipated','anticipates','anticipating','anticipation'],''],
+['apprehensive','adjective','worried that something bad may happen','I felt apprehensive before my first swimming race.','nervous','confident',[],''],
+['arduous','adjective','very difficult and tiring','The climb to the top of the hill was arduous but worth it.','gruelling','easy',[],''],
+['audacious','adjective','brave in a bold, surprising way','Her audacious plan was to climb the highest peak in the state.','daring','timid',[],''],
+['collaborate','verb','to work together with others','Our class will collaborate with another school on the science project.','cooperate','compete',['collaborated','collaborates','collaborating','collaboration'],'Use "collaborate with someone on something".'],
+['compassion','noun','caring about others who are suffering and wanting to help','She showed compassion by sitting with the new girl at lunch.','kindness','cruelty',['compassionate'],''],
+['concise','adjective','short and clear, using few words','Write a concise summary in three sentences.','brief','wordy',['concisely'],''],
+['contemplate','verb','to think carefully about something','I sat by the window to contemplate what to write.','ponder','ignore',['contemplated','contemplates','contemplating'],''],
+['cumbersome','adjective','big, heavy and hard to carry or use','The cumbersome suitcase would not fit in the car.','bulky','handy',[],''],
+['dilemma','noun','a hard choice between two options','Choosing between the party and the match was a real dilemma.','predicament','',['dilemmas'],''],
+['elated','adjective','extremely happy','We were elated when India won the final.','overjoyed','miserable',[],''],
+['empathy','noun','understanding how someone else feels','Good friends show empathy when you are sad.','understanding','indifference',['empathise','empathize','empathetic'],''],
+['enigma','noun','something mysterious and hard to understand','How the magician did that trick is still an enigma.','mystery','',['enigmatic'],''],
+['exasperated','adjective','very annoyed','The teacher was exasperated when the class kept talking.','irritated','calm',[],''],
+['feasible','adjective','possible and practical to do','Finishing the whole book tonight is not feasible.','possible','impossible',[],''],
+['fickle','adjective','changing your mind or mood often','The weather in the hills is fickle, so carry a jacket.','unpredictable','steady',[],''],
+['gratitude','noun','the feeling of being thankful','She wrote a card to show her gratitude to her coach.','thankfulness','ingratitude',[],''],
+['hypothesis','noun','an idea you test with an experiment','Our hypothesis is that plants grow faster with music.','theory','',['hypotheses'],''],
+['immaculate','adjective','perfectly clean or tidy','After the cleaning, her room looked immaculate.','spotless','messy',['immaculately'],''],
+['impartial','adjective','fair to everyone, not taking sides','A referee must be impartial.','fair','biased',[],''],
+['inquisitive','adjective','eager to learn and ask questions','The inquisitive child asked why the sky is blue.','curious','uninterested',[],''],
+['jubilant','adjective','full of joy, especially after a success','The jubilant crowd danced in the streets.','joyful','gloomy',[],''],
+['lucid','adjective','clear and easy to understand','She gave a lucid explanation of how volcanoes erupt.','clear','confusing',[],''],
+['magnanimous','adjective','generous and kind, especially to a rival','The magnanimous winner shook hands with every player she beat.','gracious','petty',[],''],
+['mundane','adjective','ordinary and boring','Brushing your teeth is mundane but important.','dull','exciting',[],''],
+['negligent','adjective','not taking enough care','The negligent driver forgot to switch on his headlights.','careless','careful',['negligence'],''],
+['nostalgia','noun','a happy-sad feeling when you remember the past','Looking at old photos filled Grandma with nostalgia.','longing','',['nostalgic'],''],
+['obstinate','adjective','stubborn and refusing to change','The obstinate goat would not move off the road.','stubborn','cooperative',[],''],
+['optimistic','adjective','expecting good things to happen','She is optimistic about her exam results.','hopeful','pessimistic',['optimism','optimist'],''],
+['paradox','noun','something that seems impossible but is true','It is a paradox that the more you learn, the more you realise you don\'t know.','contradiction','',['paradoxical'],''],
+['perplexed','adjective','confused and unsure','I was perplexed by the last question on the test.','puzzled','certain',[],''],
+['plausible','adjective','likely to be true','His excuse sounded plausible, so the teacher believed him.','believable','unlikely',[],''],
+['procrastinate','verb','to keep delaying something you should do','If you procrastinate, the homework only gets harder.','delay','act now',['procrastinated','procrastinates','procrastinating','procrastination'],''],
+['prudent','adjective','sensible and careful about the future','It is prudent to save some of your pocket money.','wise','reckless',[],''],
+['quaint','adjective','charming in an old-fashioned way','We stayed in a quaint cottage in the hills.','charming','modern',[],''],
+['rejuvenate','verb','to make someone feel fresh and full of energy again','A swim in the lake will rejuvenate you.','refresh','exhaust',['rejuvenated','rejuvenates','rejuvenating'],''],
+['serene','adjective','calm and peaceful','The lake looked serene in the early morning.','tranquil','chaotic',['serenity'],''],
+['sceptical','adjective','doubting that something is true','I am sceptical about ads that promise you will grow taller.','doubtful','convinced',['skeptical','scepticism','skepticism'],''],
+['spontaneous','adjective','done suddenly without planning','We made a spontaneous trip to the beach.','impulsive','planned',['spontaneously'],''],
+['tedious','adjective','long, slow and boring','Copying notes by hand can be tedious.','boring','fascinating',[],''],
+['thrive','verb','to grow or do very well','Sunflowers thrive in sunny gardens.','flourish','struggle',['thrived','thrives','thriving'],''],
+['trivial','adjective','not important','Don\'t argue over trivial things like who sits in front.','minor','important',[],''],
+['unanimous','adjective','agreed by everyone','The vote to go on the trip was unanimous.','united','divided',['unanimously'],''],
+['venture','noun','a new project that involves some risk','Her first business venture was a lemonade stall.','undertaking','',['ventures','ventured'],''],
+['versatile','adjective','able to do many different things well','A versatile player can bat, bowl and field well.','all-round','limited',[],''],
+['whimsical','adjective','playful and unusual in a fun way','The book had whimsical drawings of dancing teapots.','fanciful','serious',[],''],
+['yearn','verb','to want something very much','In winter I yearn for the summer holidays.','long','dislike',['yearned','yearns','yearning'],'Use "yearn for something" or "yearn to do something".'],
+['zenith','noun','the highest point of success','Winning the trophy was the zenith of her career.','peak','lowest point',[],''],
+['alleviate','verb','to make pain or a problem less bad','A cold towel can alleviate a headache.','ease','worsen',['alleviated','alleviates','alleviating'],''],
+['astute','adjective','clever at understanding situations quickly','The astute shopkeeper noticed the fake note at once.','sharp','foolish',[],''],
+['boisterous','adjective','noisy and full of energy','The boisterous kids ran around the playground.','rowdy','quiet',[],''],
+['conundrum','noun','a confusing problem that is hard to solve','Fitting all the boxes in the car was a real conundrum.','puzzle','',[],''],
+['deter','verb','to stop someone doing something by making it hard or scary','The fence is there to deter monkeys from the garden.','discourage','encourage',['deterred','deters','deterring'],'Use "deter someone from doing something".'],
+['discreet','adjective','careful not to attract attention or upset people','She was discreet and kept her friend\'s secret.','tactful','indiscreet',['discreetly'],''],
+['ecstatic','adjective','extremely happy and excited','He was ecstatic when he got the puppy.','thrilled','devastated',[],''],
+['emulate','verb','to copy someone you admire','Young cricketers try to emulate Virat Kohli\'s cover drive.','imitate','',['emulated','emulates','emulating'],''],
+['fortitude','noun','courage when facing pain or difficulty','She showed great fortitude after breaking her arm.','courage','weakness',[],''],
+['frivolous','adjective','silly and not serious','Spending all your savings on frivolous gadgets is unwise.','silly','serious',[],''],
+['gullible','adjective','easily tricked into believing something','Only a gullible person would believe that email about winning a car.','naive','shrewd',[],''],
+['haughty','adjective','acting as if you are better than others','The haughty prince refused to speak to the servants.','arrogant','humble',[],''],
+['imminent','adjective','about to happen very soon','Dark clouds showed that rain was imminent.','approaching','distant',[],''],
+['innovative','adjective','new and original','Her innovative idea turned plastic bottles into plant pots.','inventive','old-fashioned',['innovation'],''],
+['lament','verb','to show sadness or regret about something','Fans lament the closing of the old stadium.','mourn','celebrate',['lamented','laments','lamenting'],''],
+['mediocre','adjective','only average, not very good','The film was mediocre, so we left early.','ordinary','excellent',[],''],
+['meander','verb','to wander slowly or follow a winding path','We like to meander through the market on Sundays.','wander','',['meanders','meandered','meandering'],''],
+['nonchalant','adjective','calm and relaxed, not worried','He looked nonchalant even though the exam was in five minutes.','casual','anxious',['nonchalantly'],''],
+['ominous','adjective','suggesting that something bad will happen','The ominous music told us the villain was near.','threatening','promising',[],''],
+['profound','adjective','very deep or great','The book had a profound effect on how I see the world.','deep','shallow',['profoundly'],''],
+['rebuke','verb','to speak angrily to someone about something they did','The coach had to rebuke the players for being late.','scold','praise',['rebuked','rebukes'],''],
+['replenish','verb','to fill something up again','Remember to replenish your water bottle during the match.','refill','empty',['replenished','replenishes','replenishing'],''],
+['sporadic','adjective','happening only sometimes, not regularly','There were sporadic showers all afternoon.','occasional','constant',['sporadically'],''],
+['tranquil','adjective','calm and quiet','The garden was tranquil after the guests left.','peaceful','noisy',[],''],
+['vigilant','adjective','watchful and alert for danger','Stay vigilant when crossing busy roads.','alert','careless',['vigilance'],''],
+['voracious','adjective','wanting a lot of something, like food or books','She is a voracious reader who finishes a book every week.','insatiable','',['voraciously'],''],
+['wistful','adjective','sadly wishing for something','He gave a wistful look at the bicycle in the shop window.','longing','content',['wistfully'],'']];
+const WPD=3,BOXDAYS=[1,2,4,7,14];
+const wIdx=w=>W.findIndex(x=>x[0]===w);
+const addDays=n=>{const d=new Date();d.setDate(d.getDate()+n);return dayKey(d)};
+function wState(w){return S.words[w]}
+const learned=()=>Object.keys(S.words);
+const masteredW=()=>learned().filter(w=>S.words[w].box>=5);
+const dueW=()=>learned().filter(w=>S.words[w].due<=today());
+function todaysWords(){if(S.wordDay.date!==today()){if(!S.wordOrder||S.wordOrder.length!==W.length)S.wordOrder=shuffle(W.map(x=>x[0]));const fresh=S.wordOrder.filter(w=>!S.words[w]).slice(0,WPD);S.wordDay={date:today(),list:fresh,done:false};save()}return S.wordDay.list}
+const formsOf=e=>[e[0],...e[6]];
+const hasWord=(s,e)=>formsOf(e).some(f=>new RegExp('\\b'+f.replace(/[-]/g,'\\-')+'\\b','i').test(s));
+function coach(s,e){s=s.trim();const words=s.split(/\s+/).filter(Boolean);const out=[];let pts=0;
+ const used=hasWord(s,e);out.push(used?['ok',`You used "${e[0]}" — great!`]:['tip',`Your sentence needs the word "${e[0]}" (or a form like ${formsOf(e).slice(1,3).map(f=>'"'+f+'"').join(' or ')||'"'+e[0]+'"'}).`]);if(used)pts++;
+ const norm=t=>t.toLowerCase().replace(/[^a-z ]/g,'').split(' ').filter(Boolean);const ex=norm(e[3]),me=norm(s);const overlap=me.filter(x=>ex.includes(x)).length/Math.max(me.length,1);
+ if(overlap>.75&&me.length>3){out.push(['tip','That\'s very close to the example. Try your own idea — something from your school, friends or hobbies!']);pts--}
+ if(words.length>=7){out.push(['ok','Good length — you gave enough detail.']);pts++}else out.push(['tip','Add a bit more detail: who, where or why? Aim for at least 7 words.']);
+ if(/^[A-Z]/.test(s)&&/[.!?]$/.test(s)){out.push(['ok','Capital letter at the start and punctuation at the end. ✔']);pts++}else out.push(['tip','Start with a capital letter and end with a full stop, ! or ?']);
+ if(used&&e[1]==='verb'&&new RegExp('\\b(a|an|the)\\s+'+e[0]+'\\b','i').test(s)&&(pts-=1))out.push(['tip',`"${e[0]}" is a verb (an action). Try: "I ${e[0]}…" or "We will ${e[0]}…"`]);
+ if(used&&e[1]==='adjective'&&new RegExp('\\bto\\s+'+e[0]+'\\b','i').test(s)&&(pts-=1))out.push(['tip',`"${e[0]}" is a describing word (adjective), not an action. Try: "She was ${e[0]}…" or "a ${e[0]} …"`]);
+ const fx=formsOf(e).map(f=>f.replace(/[-]/g,'\\-')).join('|');
+ if(used&&e[1]==='noun'&&new RegExp('\\b(very|so|too|really|extremely|quite)\\s+('+fx+')\\b','i').test(s)){out.push(['tip',`"${e[0]}" is a noun (a thing or idea), so it can't follow "very" or "so". Try: "It was a real ${e[0]}…" or "The ${e[0]} was…"`]);pts-=2}
+ if(used&&e[1]==='verb'&&new RegExp('\\b(very|so|too|really|extremely)\\s+'+e[0]+'\\b','i').test(s)){out.push(['tip',`"${e[0]}" is an action word (verb). Try: "I ${e[0]}…", "They will ${e[0]}…"`]);pts-=2}
+ if(e[7])out.push(['info','Usage tip: '+e[7]]);
+ return{stars:used?Math.max(1,Math.min(3,pts)):0,out}}
+function wcard(e,extra=''){const st=S.words[e[0]];return`<div class="card cc"><div class="row" style="justify-content:space-between"><div><h2 style="font-size:34px">${esc(e[0])}</h2><span class="lvl">${esc(e[1])}</span>${st&&st.box>=5?' <span class="lvl" style="background:var(--ok);color:#06210f">Mastered</span>':''}</div>${'speechSynthesis' in window?`<button class="chip" data-say="${esc(e[0])}">🔊</button>`:''}</div>
+ <p style="font-size:19px;font-weight:800;margin:12px 0 4px">${esc(e[2])}</p>
+ <div class="trick" style="margin:10px 0">“${esc(e[3])}”</div>
+ <dl>${e[4]?`<dt>👍 Similar</dt><dd>${esc(e[4])}</dd>`:''}${e[5]?`<dt>👎 Opposite</dt><dd>${esc(e[5])}</dd>`:''}${e[6].length?`<dt>🔁 Other forms</dt><dd>${esc(e[6].join(', '))}</dd>`:''}${e[7]?`<dt>💡 Tip</dt><dd>${esc(e[7])}</dd>`:''}</dl>${extra}</div>`}
+function bindSay(){document.querySelectorAll('[data-say]').forEach(b=>b.onclick=()=>{try{const u=new SpeechSynthesisUtterance(b.dataset.say);u.lang='en-GB';u.rate=.85;speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}})}
+function wq(w,kind){const e=W[wIdx(w)];kind=kind||pick(['meaning','blank','syn','meaning','blank']);
+ if(kind==='syn'&&!e[4])kind='meaning';
+ if(kind==='meaning')return{w,kind,prompt:`What does “${w}” mean?`,answer:e[2],options:opts4(e[2],W.map(x=>x[2]))};
+ if(kind==='syn')return{w,kind,prompt:`Which word means almost the same as “${w}”?`,answer:e[4],options:opts4(e[4],W.filter(x=>x[0]!==w).map(x=>x[4]))};
+ if(kind==='spell')return{w,kind,prompt:`Type the word that means: “${e[2]}”`,hint:w[0]+'_'.repeat(w.length-1)+` (${w.length} letters)`,answer:w,type:true};
+ const re=new RegExp('\\b'+w+'\\b','i');return{w,kind:'blank',prompt:'Fill the gap:',sentence:e[3].replace(re,'_____'),answer:w,options:opts4(w,W.filter(x=>x[1]===e[1]).map(x=>x[0]))}}
+function wReview(w,ok){const s=S.words[w];if(!s)return;s.n=(s.n||0)+1;if(ok){s.ok=(s.ok||0)+1;s.box=Math.min(5,(s.box||1)+1)}else s.box=1;s.due=addDays(BOXDAYS[s.box-1]);if(masteredW().length>=10)award('words-master')}
+
+function words(){const tw=todaysWords(),done=S.wordDay.done,d=dueW().length,L=learned().length;
+ app.innerHTML=`<button class="back" id="bk">← Home</button><h2 style="font-size:34px">Word Power 📚</h2>
+ <div class="stat" style="margin:12px 0"><div><b>${L}</b><small>words learned</small></div><div><b>${masteredW().length}</b><small>mastered</small></div><div><b>${d}</b><small>to rehearse</small></div></div>
+ <button class="hero" id="tw"><div class="row"><div class="grow"><div style="font-weight:800;opacity:.75">${done?'Done for today ✓':'Today · 3 fresh words'}</div><h2>${tw.length?'Words of the Day':'All words learned!'}</h2><div style="font-weight:700">${done?tw.map(esc).join(' · '):'Learn them, then write your own sentences'}</div></div><div style="font-size:50px">${done?'✅':'✨'}</div></div></button>
+ <div class="tiles"><button class="tile" id="rh"><span class="ic">🔁</span><span><b>Rehearse</b><br><small>${d?d+' due today':L?'Practise any time':'Learn words first'}</small></span></button>
+ <button class="tile" id="ss"><span class="ic">✍️</span><span><b>Sentence Studio</b><br><small>Write with your words</small></span></button>
+ <button class="tile wide" id="wb"><span class="ic">🗂️</span><span><b>My Word Bank</b><br><small>Every word you've learned, with your sentences</small></span></button></div>`;
+ $('#bk').onclick=()=>go(home);
+ $('#tw').onclick=()=>{if(!tw.length)return;go(learnWords,tw,0)};
+ $('#rh').onclick=()=>{if(!L)return;const due=dueW();const list=(due.length?due:shuffle(learned())).slice(0,10);go(rehearse,list)};
+ $('#ss').onclick=()=>{if(!L)return;go(studio)};$('#wb').onclick=()=>go(wordBank)}
+
+function learnWords(list,i){const e=W[wIdx(list[i])];
+ app.innerHTML=`<div class="row"><button class="back" id="bk">✕</button><div class="grow bar"><i style="width:${i/list.length*100}%"></i></div><span class="pill">${i+1}/${list.length}</span></div>
+ <p class="mute" style="text-align:center;margin:8px 0 0">New word</p>${wcard(e)}
+ <div class="card" style="margin-top:12px"><b>✍️ Your turn: write your own sentence using “${esc(e[0])}”</b>
+ <textarea class="inp" id="sn" rows="3" style="margin-top:10px;resize:vertical" placeholder="Write about your life, friends, school, sport…"></textarea>
+ <button class="btn" id="ck" style="margin-top:10px">Check my sentence</button><div id="fb"></div></div>`;
+ bindSay();$('#bk').onclick=()=>go(words);
+ $('#ck').onclick=()=>{const s=$('#sn').value;if(s.trim().length<3)return;const r=coach(s,e);
+  if(!S.words[e[0]])S.words[e[0]]={box:1,due:addDays(1),learnt:today(),n:0,ok:0,sent:[]};
+  S.words[e[0]].sent.push({t:s.trim().slice(0,240),stars:r.stars,d:today()});if(S.words[e[0]].sent.length>5)S.words[e[0]].sent.shift();
+  if(r.stars>=2){addStars(r.stars);confetti(30);sGood()}else sSoft();award('sentence');if(learned().length>=10)award('words10');save();
+  S.log.push({d:today(),ts:Date.now(),topic:'words',tag:'w-sentence',ok:r.stars>=2,ms:0,L:0});
+  $('#fb').innerHTML=`<div class="mascot"><div class="ava pop">${S.profile.avatar}</div><div class="bubble">${['Let\'s improve it!','Good start!','Nice sentence!','Brilliant sentence!'][r.stars]} ${'⭐'.repeat(r.stars)}</div></div>
+  ${r.out.map(([k,t])=>`<div class="step" style="opacity:1;animation:none;${k==='ok'?'background:rgba(62,224,143,.18)':''}">${k==='ok'?'✅':k==='tip'?'💡':'📘'} ${esc(t)}</div>`).join('')}
+  <div class="row" style="margin-top:12px"><button class="btn alt" id="ag">Try again</button><button class="btn" id="nx">${i+1<list.length?'Next word':'Quick quiz'}</button></div>`;
+  $('#ag').onclick=()=>{$('#sn').focus();$('#fb').innerHTML=''};
+  $('#nx').onclick=()=>{if(i+1<list.length)go(learnWords,list,i+1);else{S.wordDay.done=true;save();go(rehearse,list,true)}}}}
+
+function rehearse(list,firstQuiz){const qs=[];list.forEach(w=>qs.push(wq(w,firstQuiz?'meaning':null)));if(!firstQuiz)list.slice(0,3).forEach(w=>qs.push(wq(w,'spell')));
+ let i=0,score=0,done;
+ function show(){done=false;const q=qs[i];
+  app.innerHTML=`<div class="row"><button class="back" id="bk">✕</button><div class="grow bar"><i style="width:${i/qs.length*100}%"></i></div><span class="pill">${i+1}/${qs.length}</span></div>
+  <p class="mute" style="text-align:center;margin:8px 0 0">${firstQuiz?'Quick quiz':'Rehearse'}</p>
+  <p class="story" style="text-align:center;font-size:21px;margin:14px 0 0">${esc(q.prompt)}</p>${q.sentence?`<div class="card" style="margin-top:10px;font-size:19px;font-weight:700">${esc(q.sentence)}</div>`:''}
+  ${q.type?`<p class="mute" style="text-align:center;letter-spacing:3px;font-size:20px">${esc(q.hint)}</p><input class="inp" id="ty" autocomplete="off" autocapitalize="none" spellcheck="false" style="text-align:center"><button class="btn" id="go2" style="margin-top:10px">Check</button>`:`<div class="gopts">${q.options.map((o,k)=>`<button class="gopt" data-k="${k}">${esc(o)}</button>`).join('')}</div>`}<div id="after"></div>`;
+  $('#bk').onclick=()=>go(words);
+  if(q.type){$('#go2').onclick=()=>answer($('#ty').value.trim().toLowerCase()===q.answer,null);$('#ty').onkeydown=e=>{if(e.key==='Enter')$('#go2').click()}}
+  else app.querySelectorAll('.gopt').forEach(b=>b.onclick=()=>answer(q.options[+b.dataset.k]===q.answer,b))}
+ function answer(ok,btn){if(done)return;done=true;const q=qs[i];
+  if(!q.type)app.querySelectorAll('.gopt').forEach(b=>{b.disabled=true;if(q.options[+b.dataset.k]===q.answer)b.classList.add('ok')});
+  if(btn&&!ok)btn.classList.add('no');
+  if(!firstQuiz||!ok)wReview(q.w,ok);
+  S.log.push({d:today(),ts:Date.now(),topic:'words',tag:'w-'+q.kind,ok,ms:0,L:0});
+  if(ok){score++;addStars(1);confetti(30);sGood()}else sSoft();save();
+  $('#after').innerHTML=`<div class="mascot"><div class="ava ${ok?'pop':''}">${S.profile.avatar}</div><div class="bubble">${ok?pick(CHEER_OK):'The answer is “'+esc(q.kind==='meaning'?q.w:q.answer)+'”. Look again 👇'}</div></div>${ok?'':wcard(W[wIdx(q.w)])}<button class="btn" id="nx" style="margin-top:12px">${i+1<qs.length?'Next':'See results'}</button>`;
+  bindSay();$('#nx').onclick=()=>{i++;i<qs.length?show():finish()}}
+ function finish(){S.sessions.push({d:today(),ts:Date.now(),mode:firstQuiz?'Words of the Day':'Word rehearsal',score,total:qs.length,secs:0});if(S.sessions.length>300)S.sessions.shift();if(weekDays()>=5)award('week5');save();
+  app.innerHTML=`<div class="stack" style="text-align:center;padding-top:20px"><div class="big">${score>=qs.length*.8?'🏆':'📚'}</div><h1 style="font-size:36px">${firstQuiz?'3 new words learned!':'Rehearsal done!'}</h1>
+  <div class="stat"><div><b>${score}/${qs.length}</b><small>correct</small></div><div><b>${learned().length}</b><small>words learned</small></div><div><b>${dueW().length}</b><small>still due</small></div></div>
+  <p class="mute">${firstQuiz?'These words will come back for rehearsal tomorrow, then in 2, 4, 7 and 14 days — that\'s how they stick for good.':'Words you got right come back later; tricky ones come back tomorrow.'}</p>
+  <button class="btn warm" id="wp">Back to Word Power</button><button class="btn alt" id="hm">Home</button></div>`;
+  confetti(80);sWin();$('#wp').onclick=()=>go(words);$('#hm').onclick=()=>go(home);flushBadges()}
+ show()}
+
+function studio(){const w=pick(learned()),e=W[wIdx(w)];
+ app.innerHTML=`<button class="back" id="bk">← Word Power</button><h2 style="font-size:32px">Sentence Studio ✍️</h2><p class="mute">Write a fresh sentence with one of your words. Try a new situation each time!</p>
+ <div class="card cc"><h2 style="font-size:32px">${esc(e[0])}</h2><span class="lvl">${esc(e[1])}</span><p style="font-weight:800">${esc(e[2])}</p></div>
+ <div class="card" style="margin-top:12px"><textarea class="inp" id="sn" rows="3" placeholder="Your sentence…"></textarea><button class="btn" id="ck" style="margin-top:10px">Check my sentence</button><div id="fb"></div></div>
+ <button class="btn alt" id="an" style="margin-top:12px">🎲 Different word</button>`;
+ $('#bk').onclick=()=>go(words);$('#an').onclick=()=>studio();
+ $('#ck').onclick=()=>{const s=$('#sn').value;if(s.trim().length<3)return;const r=coach(s,e);const st=S.words[w];st.sent.push({t:s.trim().slice(0,240),stars:r.stars,d:today()});if(st.sent.length>5)st.sent.shift();
+  if(r.stars>=2){addStars(r.stars);confetti(30);sGood();wReview(w,true)}else sSoft();save();
+  $('#fb').innerHTML=`<p style="font-weight:800;margin:12px 0 4px">${'⭐'.repeat(r.stars)||'Keep going!'}</p>${r.out.map(([k,t])=>`<div class="step" style="opacity:1;animation:none">${k==='ok'?'✅':k==='tip'?'💡':'📘'} ${esc(t)}</div>`).join('')}<div class="trick" style="margin-top:10px">Example: “${esc(e[3])}”</div>`}}
+
+function wordBank(){const L=learned().sort();
+ app.innerHTML=`<button class="back" id="bk">← Word Power</button><h2 style="font-size:32px">My Word Bank 🗂️</h2><p class="mute">${L.length} words · tap one to see it and your sentences. Dots show how strong it is (5 = mastered).</p>
+ ${L.length?`<div class="album">${L.map(w=>{const b=S.words[w].box||1;return`<button class="dc" data-w="${esc(w)}"><div style="font-weight:800;font-size:15px">${esc(w)}</div><div style="font-size:11px;margin-top:4px">${'●'.repeat(b)}${'○'.repeat(5-b)}</div></button>`}).join('')}</div>`:'<div class="card"><p>No words yet — start with today\'s Words of the Day!</p></div>'}`;
+ $('#bk').onclick=()=>go(words);
+ app.querySelectorAll('[data-w]').forEach(b=>b.onclick=()=>{const e=W[wIdx(b.dataset.w)],st=S.words[e[0]];overlay(wcard(e,st.sent.length?`<b>Your sentences</b>${st.sent.map(x=>`<div class="step" style="opacity:1;animation:none">${'⭐'.repeat(x.stars)} ${esc(x.t)}</div>`).join('')}`:'')+'<button class="btn" id="ok">Close</button>');bindSay()})}
+
 /* ---------- screens ---------- */
 function setTheme(){document.body.className='t-'+(S.profile?S.profile.theme:'galaxy')}
 function go(fn,...a){window.scrollTo(0,0);fn(...a)}
@@ -424,13 +637,14 @@ function home(){setTheme();const dd=S.daily.date===today()&&S.daily.done;const s
  <div class="tiles">
  ${tile('tables','✖️','Tables',LV[S.levels.tables])}${tile('sums','➕','Mental Sums',LV[S.levels.sums])}
  ${tile('shop',st[1],'My Shop',st[2])}${tile('dad','⚔️','Challenge Dad',`${S.dad.win}–${S.dad.lose} so far`)}
+ <button class="tile wide" data-go="words"><span class="ic">📚</span><span><b>Word Power</b><br><small>${S.wordDay.date===today()&&S.wordDay.done?'Today\'s words done ✓':'3 fresh words today'} · ${learned().length} learned${dueW().length?' · '+dueW().length+' to rehearse':''}</small></span></button>
  <button class="tile wide" data-go="world"><span class="ic">🌍</span><span><b>World Explorer</b><br><small>Flags, countries, famous faces & India · ${stampCount()} stamps</small></span></button>
  ${tile('cards','🃏','Discovery Cards',`${S.cards.length}/${CARDS.length} found`)}${tile('rewards','🏅','Rewards',`${S.badges.length}/${BADGES.length} badges`)}
  </div>
  <div class="row" style="margin-top:14px"><button class="btn alt" id="parent">👨 Parent view</button><button class="btn alt" id="me" style="width:auto">⚙️</button></div>
  ${S.mistakes.length?`<p class="mute" style="text-align:center;font-size:14px">${S.mistakes.length} tricky one${S.mistakes.length>1?'s':''} saved to practise again in your Daily Mix.</p>`:''}`;
  $('#daily').onclick=()=>go(startDaily);
- app.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{const k=b.dataset.go;if(k==='tables')go(tablePick);else if(k==='sums')go(play,{mode:'Mental sums',qs:Array.from({length:10},()=>makeQ('sums'))});else if(k==='shop')go(shop);else if(k==='dad')go(dadIntro);else if(k==='world')go(world);else if(k==='cards')go(album);else go(rewards)});
+ app.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{const k=b.dataset.go;if(k==='tables')go(tablePick);else if(k==='sums')go(play,{mode:'Mental sums',qs:Array.from({length:10},()=>makeQ('sums'))});else if(k==='shop')go(shop);else if(k==='dad')go(dadIntro);else if(k==='world')go(world);else if(k==='words')go(words);else if(k==='cards')go(album);else go(rewards)});
  $('#parent').onclick=()=>go(pinGate);$('#me').onclick=()=>go(settings)}
 const tile=(k,ic,t,s)=>`<button class="tile" data-go="${k}"><span class="ic">${ic}</span><span><b>${t}</b><br><small>${esc(s)}</small></span></button>`;
 
@@ -459,7 +673,7 @@ function play(cfg){let i=0,score=0,t0=Date.now(),qStart,timerId,answered;let gai
   app.querySelectorAll('.opt').forEach(b=>b.onclick=()=>answer(+b.dataset.v,b))}
  function answer(v,btn){if(answered)return;answered=true;const q=cfg.qs[i],ms=Date.now()-qStart,ok=v===q.answer;const tm=$('#tm');if(tm){tm.style.transition='none';tm.style.width=getComputedStyle(tm).width}
   app.querySelectorAll('.opt').forEach(b=>{b.disabled=true;if(+b.dataset.v===q.answer)b.classList.add('ok')});
-  if(cfg.dad){if(ok)score++;cfg.res.push({ok,ms});ok?sGood():sSoft();setTimeout(next,ok?500:900);return}
+  if(cfg.dad){if(ok)score++;else btn.classList.add('no');cfg.res.push({ok,ms,q,v});ok?sGood():sSoft();setTimeout(next,ok?500:900);return}
   if(!S.profile)return;const lu=record(q,ok,ms);if(lu)lvUps.push(q.topic);
   if(ok){if(!q.retry)score++;const fast=ms<6000;const n=fast?2:1;gained+=n;const su=addStars(n);if(su>-1)stageUp=su;confetti(40);sGood();
    $('#after').innerHTML=`<div class="mascot"><div class="ava pop">${S.profile.avatar}</div><div class="bubble">${pick(CHEER_OK)} +${n} ⭐${fast?' (speed bonus!)':''}</div></div>`;save();setTimeout(next,1100)}
@@ -472,7 +686,7 @@ function play(cfg){let i=0,score=0,t0=Date.now(),qStart,timerId,answered;let gai
    setTimeout(()=>$('#after')&&$('#after').scrollIntoView({behavior:'smooth',block:'start'}),300)}}
  function next(retry){i++;if(i<cfg.qs.length)show();else finish()}
  function finish(){const secs=Math.round((Date.now()-t0)/1000);
-  if(cfg.dad)return cfg.done(score,secs);
+  if(cfg.dad)return cfg.done(score,secs,cfg.res);
   const real=cfg.qs.filter(q=>!q.retry).length;
   S.sessions.push({d:today(),ts:Date.now(),mode:cfg.mode,score,total:real,secs});if(S.sessions.length>300)S.sessions.shift();
   let card=null;if(cfg.daily){streakTouch();const first=!(S.daily.date===today()&&S.daily.done);S.daily={date:today(),done:true};if(first){gained+=5;addStars(5);const left=CARDS.map((_,k)=>k).filter(k=>!S.cards.includes(k));if(left.length){card=pick(left);S.cards.push(card);if(S.cards.length>=10)award('cards10')}}}
@@ -514,20 +728,39 @@ function shop(){const s=shopStage(),cur=SHOP[s],nx=SHOP[s+1];const pr=nx?(S.earn
  <button class="btn warm" id="op">Open the shop (10 customers)</button>`;
  $('#bk').onclick=()=>go(home);$('#op').onclick=()=>go(play,{mode:'Shop round',qs:Array.from({length:10},()=>makeQ('pl'))})}
 
-function dadIntro(){app.innerHTML=`<button class="back" id="bk">← Home</button><h2 style="font-size:34px">Challenge Dad ⚔️</h2>
- <p class="mute">Same 8 questions for both of you. Most correct wins; if it's a tie, the faster one wins. ${esc(S.profile.name)} goes first, then pass the phone to Dad.</p>
+function dadIntro(){let dl='same';const nm=esc(S.profile.name);
+ const draw=()=>{app.innerHTML=`<button class="back" id="bk">← Home</button><h2 style="font-size:34px">Challenge Dad ⚔️</h2>
+ <p class="mute">You each get <b>your own 8 questions</b> — same topics, different numbers, so nobody can copy. Most correct wins; if it's a tie, the faster one wins. ${nm} goes first, then pass the phone to Dad.</p>
  <div class="card dad" style="margin:14px 0"><div><span class="big">${S.profile.avatar}</span><b>${S.dad.win}</b>wins</div><div class="mute">vs</div><div><span class="big">👨</span><b>${S.dad.lose}</b>wins</div></div>
+ <b>Dad's questions</b><div class="chips" style="margin:8px 0 16px"><button class="chip ${dl==='same'?'on':''}" data-dl="same">Same level as ${nm}</button><button class="chip ${dl==='hard'?'on':''}" data-dl="hard">Harder for Dad 😈</button></div>
  <button class="btn warm" id="st">Start the battle</button>`;
- $('#bk').onclick=()=>go(home);
- $('#st').onclick=()=>{const L=Math.max(S.levels.tables,S.levels.sums,S.levels.pl);const qs=['tables','sums','pl','tables','sums','tables','pl','sums'].map(t=>makeQ(t,Math.max(L,1)));const res={};
-  const turn=(who,key,then)=>play({mode:'Challenge Dad',dad:true,who,res:[],qs:qs.map(q=>({...q,options:shuffle([...q.options])})),done:(sc,secs)=>{res[key]={sc,secs};then()}});
-  turn(S.profile.name,'me',()=>{app.innerHTML=`<div style="text-align:center;padding-top:60px" class="stack"><div class="big">📱➡️👨</div><h2 style="font-size:34px">Pass the phone to Dad!</h2><p class="mute">No peeking at ${esc(S.profile.name)}'s score.</p><button class="btn warm" id="dg">I'm Dad — start</button></div>`;
-   $('#dg').onclick=()=>turn('Dad','dad',()=>{const a=res.me,b=res.dad;const w=a.sc>b.sc||(a.sc===b.sc&&a.secs<b.secs)?'me':(a.sc===b.sc&&a.secs===b.secs?'tie':'dad');
-    if(w==='me'){S.dad.win++;addStars(10);award('dad')}else if(w==='dad')S.dad.lose++;else S.dad.tie++;S.sessions.push({d:today(),ts:Date.now(),mode:'Challenge Dad',score:a.sc,total:8,secs:a.secs});save();
-    app.innerHTML=`<div class="stack" style="text-align:center;padding-top:20px"><div class="big">${w==='me'?'🏆':w==='dad'?'👨‍🏫':'🤝'}</div><h1 style="font-size:36px">${w==='me'?esc(S.profile.name)+' wins! +10 ⭐':w==='dad'?'Dad wins this time!':'It\'s a tie!'}</h1>
-    <div class="card dad"><div><span class="big">${S.profile.avatar}</span><b>${a.sc}/8</b>${a.secs}s</div><div class="mute">vs</div><div><span class="big">👨</span><b>${b.sc}/8</b>${b.secs}s</div></div>
-    <button class="btn warm" id="re">Rematch</button><button class="btn alt" id="hm">Home</button></div>`;
-    confetti(w==='me'?150:50);sWin();$('#re').onclick=()=>go(dadIntro);$('#hm').onclick=()=>go(home);flushBadges()})})}}
+ $('#bk').onclick=()=>go(home);app.querySelectorAll('[data-dl]').forEach(b=>b.onclick=()=>{dl=b.dataset.dl;draw()});
+ $('#st').onclick=start};
+ const start=()=>{const mix=['tables','sums','pl','tables','sums','tables','pl','sums'];
+  const herQs=mix.map(t=>makeQ(t,Math.max(S.levels[t],0)));
+  const herTexts=new Set(herQs.map(q=>q.text||q.story));
+  const dadQs=mix.map(t=>{let q,g=0;do{q=makeQ(t,dl==='hard'?2:S.levels[t])}while(herTexts.has(q.text||q.story)&&g++<20);return q});
+  const res={};
+  const turn=(who,key,qs,then)=>play({mode:'Challenge Dad',dad:true,who,res:[],qs,done:(sc,secs,r)=>{res[key]={sc,secs,r};then()}});
+  turn(S.profile.name,'me',herQs,()=>{res.me.r.forEach(x=>record(x.q,x.ok,x.ms));save();
+   app.innerHTML=`<div style="text-align:center;padding-top:60px" class="stack"><div class="big">📱➡️👨</div><h2 style="font-size:34px">Pass the phone to Dad!</h2><p class="mute">Dad gets different questions${dl==='hard'?' — and harder ones':''}. No peeking at ${nm}'s score.</p><button class="btn warm" id="dg">I'm Dad — start</button></div>`;
+   $('#dg').onclick=()=>turn('Dad','dad',dadQs,()=>result(res))})};
+ const result=res=>{const a=res.me,b=res.dad;const w=a.sc>b.sc||(a.sc===b.sc&&a.secs<b.secs)?'me':(a.sc===b.sc&&a.secs===b.secs?'tie':'dad');
+  if(w==='me'){S.dad.win++;addStars(10);award('dad')}else if(w==='dad')S.dad.lose++;else S.dad.tie++;
+  S.sessions.push({d:today(),ts:Date.now(),mode:'Challenge Dad'+(dl==='hard'?' (Dad harder)':''),score:a.sc,total:8,secs:a.secs});save();
+  const fmt=(q,v)=>(q.unit==='₹'?'₹':'')+v+(q.unit==='%'?'%':'');
+  const avg=r=>(r.reduce((s,x)=>s+x.ms,0)/r.length/1000).toFixed(1);
+  const rev=(r,who)=>`<div class="card" style="text-align:left;margin-top:12px"><b>${who}'s answers</b> <span class="mute" style="font-size:13px">· ${r.filter(x=>x.ok).length}/8 right · ${avg(r)}s per question</span>${r.map(x=>`<div class="rv"><span>${x.ok?'✅':'❌'}</span><span class="grow">${esc(x.q.story||x.q.text)}<br><small class="mute">${x.ok?'Answer: '+fmt(x.q,x.q.answer):'Said '+fmt(x.q,x.v)+' · correct: <b>'+fmt(x.q,x.q.answer)+'</b>'}</small></span><small class="mute">${(x.ms/1000).toFixed(1)}s</small></div>`).join('')}</div>`;
+  let tab='me';
+  const draw=()=>{app.innerHTML=`<div class="stack" style="text-align:center;padding-top:20px"><div class="big">${w==='me'?'🏆':w==='dad'?'👨‍🏫':'🤝'}</div><h1 style="font-size:34px">${w==='me'?nm+' wins! +10 ⭐':w==='dad'?'Dad wins this time!':'It\'s a tie!'}</h1>
+   <div class="card dad"><div><span class="big">${S.profile.avatar}</span><b>${a.sc}/8</b>${a.secs}s</div><div class="mute">vs</div><div><span class="big">👨</span><b>${b.sc}/8</b>${b.secs}s</div></div>
+   <div class="chips" style="justify-content:center"><button class="chip ${tab==='me'?'on':''}" data-rv="me">📋 ${nm}'s answers</button><button class="chip ${tab==='dad'?'on':''}" data-rv="dad">📋 Dad's answers</button></div>
+   ${tab==='me'?rev(a.r,nm):rev(b.r,'Dad')}
+   <button class="btn warm" id="re">Rematch</button><button class="btn alt" id="hm">Home</button></div>`;
+   app.querySelectorAll('[data-rv]').forEach(x=>x.onclick=()=>{tab=x.dataset.rv;draw()});
+   $('#re').onclick=()=>go(dadIntro);$('#hm').onclick=()=>go(home)};
+  draw();confetti(w==='me'?150:50);sWin();flushBadges()};
+ draw()}
 
 function settings(){app.innerHTML=`<button class="back" id="bk">← Home</button><h2 style="font-size:34px">My settings</h2>
  <div class="card stack"><b>Avatar</b><div class="chips">${AVAS.map(a=>`<button class="chip ${a===S.profile.avatar?'on':''}" data-a="${a}" style="font-size:24px">${a}</button>`).join('')}</div>
@@ -548,16 +781,17 @@ function parent(){const L=S.log,n=L.length,ok=L.filter(x=>x.ok).length;const acc
  const days=[];for(let k=6;k>=0;k--){const d=new Date();d.setDate(d.getDate()-k);const key=dayKey(d);const dl=L.filter(x=>x.d===key);days.push({lab:d.toLocaleDateString('en-IN',{weekday:'short'}).slice(0,2),n:dl.length,ok:dl.filter(x=>x.ok).length,min:Math.round(dl.reduce((s,x)=>s+Math.min(x.ms,60000),0)/60000)})}
  const mx=Math.max(10,...days.map(d=>d.n));const wk=days.reduce((s,d)=>s+d.min,0);
  const tags={};L.slice(-600).forEach(x=>{(tags[x.tag]=tags[x.tag]||{n:0,ok:0}).n++;if(x.ok)tags[x.tag].ok++});
- const nm=t=>t.startsWith('geo-')?(GM[t.slice(4)]||['',t])[1]:t.startsWith('t')?t.slice(1)+' times table':({'pl-profit':'Finding profit','pl-loss':'Finding loss','pl-sp':'Selling price','pl-sp%':'Price for a profit %','pl-pct':'Profit %','pl-loss%':'Loss %','pl-cp':'Finding cost price','sum-minus':'Sums with minus'}[t]||('Mental sums ('+LV[+t.slice(-1)]+')'));
+ const nm=t=>t.startsWith('w-')?({'w-meaning':'Word meanings','w-blank':'Using words in context','w-syn':'Similar words','w-spell':'Spelling','w-sentence':'Writing sentences'}[t]||t):t.startsWith('geo-')?(GM[t.slice(4)]||['',t])[1]:t.startsWith('t')?t.slice(1)+' times table':({'pl-profit':'Finding profit','pl-loss':'Finding loss','pl-sp':'Selling price','pl-sp%':'Price for a profit %','pl-pct':'Profit %','pl-loss%':'Loss %','pl-cp':'Finding cost price','sum-minus':'Sums with minus'}[t]||('Mental sums ('+LV[+t.slice(-1)]+')'));
  const weak=Object.entries(tags).filter(([,v])=>v.n>=3).map(([k,v])=>[k,v.ok/v.n,v.n]).sort((a,b)=>a[1]-b[1]).slice(0,5);
- const tp=['tables','sums','pl','geo'].map(t=>{const x=L.filter(y=>y.topic===t);return[t,x.length,x.length?Math.round(x.filter(y=>y.ok).length/x.length*100):0]});
+ const tp=['tables','sums','pl','geo','words'].map(t=>{const x=L.filter(y=>y.topic===t);return[t,x.length,x.length?Math.round(x.filter(y=>y.ok).length/x.length*100):0]});
  app.innerHTML=`<button class="back" id="bk">← Home</button><h2 style="font-size:32px">${esc(S.profile.name)}'s progress</h2>
  <div class="stat" style="margin:12px 0"><div><b>${acc}%</b><small>accuracy</small></div><div><b>${n}</b><small>questions</small></div><div><b>${wk}m</b><small>this week</small></div></div>
  <div class="card"><b>Last 7 days</b> <span class="mute" style="font-size:13px">· answered (teal) and missed (red)</span><div class="chart">${days.map(d=>`<div class="c"><span>${d.n||''}</span><i class="w" style="height:${(d.n-d.ok)/mx*100}%"></i><i style="height:${d.ok/mx*100}%;margin-top:-4px"></i><span>${d.lab}</span></div>`).join('')}</div></div>
- <div class="card" style="margin-top:12px"><b>By topic</b>${tp.map(([t,c,a])=>`<div class="hb"><span>${TOP[t]}</span><div class="bar"><i style="width:${a}%"></i></div><span class="r">${c?a+'%':'—'}</span></div><div class="mute" style="font-size:12px;margin-left:0">${t==='geo'?stampCount()+' passport stamps':LV[S.levels[t]]} · ${c} answered</div>`).join('')}</div>
+ <div class="card" style="margin-top:12px"><b>By topic</b>${tp.map(([t,c,a])=>`<div class="hb"><span>${TOP[t]}</span><div class="bar"><i style="width:${a}%"></i></div><span class="r">${c?a+'%':'—'}</span></div><div class="mute" style="font-size:12px;margin-left:0">${t==='geo'?stampCount()+' passport stamps':t==='words'?learned().length+' words learned, '+masteredW().length+' mastered':LV[S.levels[t]]} · ${c} answered</div>`).join('')}</div>
  <div class="card" style="margin-top:12px"><b>Times-table heatmap</b><div class="mute" style="font-size:12px">Green = fast and sure · yellow = learning · red = needs work · grey = not tried. Unlocked: ${pool().join(', ')}</div>
  <div class="hm"><span></span>${Array.from({length:12},(_,b)=>`<span>${b+1}</span>`).join('')}${Array.from({length:11},(_,r)=>{const a=r+2;return`<span>${a}</span>`+Array.from({length:12},(_,b)=>{const f=S.facts[fk(a,b+1)];const col=!f||!f.n?'rgba(255,255,255,.07)':mastered(f)?'var(--ok)':f.ok/f.n>=.6?'var(--c)':'var(--bad)';return`<i style="background:${col}" title="${a}×${b+1}"></i>`}).join('')}).join('')}</div></div>
  <div class="card" style="margin-top:12px"><b>Needs practice</b>${weak.length?weak.map(([k,r,c])=>`<div class="hb"><span>${esc(nm(k))}</span><div class="bar"><i style="width:${Math.round(r*100)}%;background:${r<.6?'var(--bad)':'var(--c)'}"></i></div><span class="r">${Math.round(r*100)}%</span></div>`).join(''):'<p class="mute">Not enough answers yet — check back after a few days of play.</p>'}</div>
+ <div class="card" style="margin-top:12px"><b>Her latest sentences</b> <span class="mute" style="font-size:12px">· read them and chat about them together</span>${(()=>{const all=[];learned().forEach(w=>S.words[w].sent.forEach(x=>all.push([w,x])));return all.sort((a,b)=>a[1].d<b[1].d?1:-1).slice(0,6).map(([w,x])=>`<div class="rv"><span>${'⭐'.repeat(x.stars)||'·'}</span><span class="grow"><b>${esc(w)}</b><br><small>${esc(x.t)}</small></span></div>`).join('')||'<p class="mute">No sentences yet.</p>'})()}</div>
  <div class="card" style="margin-top:12px"><b>Recent sessions</b>${S.sessions.slice(-6).reverse().map(s=>`<div class="row" style="justify-content:space-between;margin-top:8px;font-size:14px"><span>${esc(s.mode)}<br><small class="mute">${new Date(s.ts).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})}</small></span><b>${s.score}/${s.total}</b></div>`).join('')||'<p class="mute">No sessions yet.</p>'}</div>
  <div class="card stack" style="margin-top:12px"><b>Settings</b><div class="row"><input class="inp" id="np" inputmode="numeric" maxlength="4" placeholder="New 4-digit PIN"><button class="btn" id="sp" style="width:auto">Save</button></div><p id="pm" class="mute" style="margin:0;min-height:20px"></p>
  <a class="btn warm" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(report('Overall',ok,n,wk*60)+`\nAccuracy: ${acc}% · Week: ${wk} min`)}">📲 Share report on WhatsApp</a>

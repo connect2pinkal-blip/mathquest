@@ -31,10 +31,42 @@ const SIZES = [[360, 740, 'small Android'], [390, 844, 'iPhone'], [412, 915, 'la
     await p.click('[data-go=tables]'); await p.click('[data-n="7"]'); await (await p.$$('.opt'))[0].click(); await p.waitForTimeout(300); await p.click('#bk');
     await p.click('[data-go=sums]'); await (await p.$$('.opt'))[0].click(); await p.waitForTimeout(300); await p.click('#bk');
     await p.click('[data-go=shop]'); await overflow('shop'); await p.click('#op'); await (await p.$$('.opt'))[0].click(); await p.waitForTimeout(300); await p.click('#bk');
-    await p.click('[data-go=dad]'); await p.click('#st');
-    for (let k = 0; k < 8; k++) { await (await p.$$('.opt'))[0].click(); await p.waitForTimeout(950); }
-    await p.click('#dg'); for (let k = 0; k < 8; k++) { await (await p.$$('.opt'))[1].click(); await p.waitForTimeout(950); }
-    if (!await p.$('#re')) fail('Challenge Dad result missing'); while (await p.$('.overlay #ok')) await p.click('.overlay #ok'); await p.click('#hm');
+    for (const lvl of ['same', 'hard']) {
+      await p.click('[data-go=dad]'); await p.click(`[data-dl=${lvl}]`); await p.click('#st');
+      const qText = async () => (await p.$('.q')) ? p.innerText('.q') : p.innerText('.story');
+      const her = [], dad = [];
+      for (let k = 0; k < 8; k++) { her.push(await qText()); await (await p.$$('.opt'))[0].click(); await p.waitForTimeout(950); }
+      await p.click('#dg'); for (let k = 0; k < 8; k++) { dad.push(await qText()); await (await p.$$('.opt'))[1].click(); await p.waitForTimeout(950); }
+      const same = her.filter((q, k) => q === dad[k]).length; if (same > 1) fail(`Dad got ${same}/8 identical questions (${lvl})`);
+      if (!await p.$('#re')) fail('Challenge Dad result missing'); while (await p.$('.overlay #ok')) await p.click('.overlay #ok');
+      if ((await p.$$('.rv')).length !== 8) fail('her answer review should list 8 questions');
+      await p.click('[data-rv=dad]'); if ((await p.$$('.rv')).length !== 8) fail('Dad answer review should list 8 questions');
+      await overflow('dad review'); await p.click('#hm');
+    }
+    // Word Power: learn 3 words with sentences, quiz, rehearse, studio, word bank
+    await p.click('[data-go=words]'); await overflow('word power'); await p.click('#tw');
+    for (let k = 0; k < 3; k++) {
+      const word = await p.innerText('.cc h2');
+      await p.fill('#sn', 'nice day'); await p.click('#ck');
+      if (!/needs the word/.test(await p.innerText('#fb'))) fail('coach did not flag a sentence missing the word');
+      await p.fill('#sn', `My best friend was ${word} when our team played the final match at school.`); await p.click('#ck');
+      if (!/You used/.test(await p.innerText('#fb'))) fail('coach did not recognise the word "' + word + '"');
+      await overflow('sentence feedback'); await p.click('#nx');
+    }
+    for (let k = 0; k < 3; k++) { await (await p.$$('.gopt'))[0].click(); await p.waitForTimeout(150); await p.click('#nx'); }
+    if (!await p.$('#wp')) fail('word quiz did not finish'); while (await p.$('.overlay #ok')) await p.click('.overlay #ok'); await p.click('#wp');
+    await p.click('#rh');
+    for (let k = 0; k < 20; k++) {
+      if (await p.$('#wp')) break;
+      if (await p.$('#ty')) { await p.fill('#ty', 'zzz'); await p.click('#go2'); } else await (await p.$$('.gopt'))[0].click();
+      await p.waitForTimeout(150); await overflow('rehearse'); await p.click('#nx');
+    }
+    if (!await p.$('#wp')) fail('rehearsal did not finish'); while (await p.$('.overlay #ok')) await p.click('.overlay #ok'); await p.click('#wp');
+    await p.click('#ss'); const sw = await p.innerText('.cc h2'); await p.fill('#sn', `I felt ${sw} after the long day at school.`); await p.click('#ck');
+    if (!await p.$('#fb .step')) fail('studio gave no feedback'); await p.click('#bk');
+    await p.click('#wb'); const bank = await p.$$('[data-w]'); if (bank.length !== 3) fail('word bank should hold 3 words, has ' + bank.length);
+    await bank[0].click(); if (!/Your sentences/.test(await p.innerText('.overlay'))) fail('word bank does not show her sentences'); await p.click('.overlay #ok');
+    await p.click('#bk'); await p.click('#bk');
     // World Explorer: every mode
     for (const m of ['flag', 'capital', 'border', 'money', 'size', 'famous', 'india', 'mix']) {
       await p.click('[data-go=world]'); await p.click(`[data-m=${m}]`);
@@ -61,6 +93,7 @@ const SIZES = [[360, 740, 'small Android'], [390, 844, 'iPhone'], [412, 915, 'la
     if (!/Wrong PIN/.test(await p.innerText('#err'))) fail('wrong PIN accepted');
     for (const k of '1234') await p.click(`[data-k="${k}"]`); await overflow('parent view');
     if (!await p.$('.hm')) fail('heatmap missing');
+    if (!/Her latest sentences[\s\S]*final match/.test(await p.innerText('#app'))) fail('parent view does not show her sentences');
     // data survives a reload
     await p.reload(); const hi = await p.innerText('.top'); if (!/Tester/.test(hi)) fail('progress not saved after reload');
     await p.close();
