@@ -10,6 +10,8 @@ const SIZES = [[360, 740, 'small Android'], [390, 844, 'iPhone'], [412, 915, 'la
     const fail = m => problems.push(`[${name}] ${m}`);
     p.on('pageerror', e => fail('JS error: ' + e.message));
     p.on('console', m => { if (m.type() === 'error' && !/fonts\.g/.test(m.text())) fail('console: ' + m.text()); });
+    const nextQ = async k => { try { await p.waitForFunction(n => !document.querySelector('.pill') || !document.querySelector('.pill').textContent.startsWith(n + '/'), k + 1, { timeout: 8000 }); }
+      catch (e) { throw new Error(`Challenge Dad stuck at question ${k + 1}: ` + (await p.innerText('#app')).slice(0, 200).replace(/\s+/g, ' ')); } };
     const overflow = async where => { const o = await p.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1); if (o) fail('screen wider than phone on ' + where); };
     await p.goto(URL);
     await p.fill('#nm', 'Tester'); await p.click('#go'); await overflow('home');
@@ -28,15 +30,19 @@ const SIZES = [[360, 740, 'small Android'], [390, 844, 'iPhone'], [412, 915, 'la
     await overflow('results'); while (await p.$('.overlay #ok')) await p.click('.overlay #ok');
     await p.click('#hm');
     // Tables, sums, shop, challenge dad
-    await p.click('[data-go=tables]'); await p.click('[data-n="7"]'); await (await p.$$('.opt'))[0].click(); await p.waitForTimeout(300); await p.click('#bk');
-    await p.click('[data-go=sums]'); await (await p.$$('.opt'))[0].click(); await p.waitForTimeout(300); await p.click('#bk');
-    await p.click('[data-go=shop]'); await overflow('shop'); await p.click('#op'); await (await p.$$('.opt'))[0].click(); await p.waitForTimeout(300); await p.click('#bk');
+    await p.click('[data-go=tables]'); await p.click('[data-n="7"]'); await p.locator('.opt:not([disabled])').nth(0).click(); await p.waitForTimeout(300); await p.click('#bk');
+    // regression: leaving a quiz right after answering must not pull you back into it
+    for (let k = 0; k < 4; k++) {
+      await p.click('[data-go=sums]'); await p.locator('.opt:not([disabled])').nth(k).click(); await p.click('#bk');
+      await p.waitForTimeout(1500); if (!await p.$('#daily')) fail('old quiz reappeared after leaving it with ✕');
+    }
+    await p.click('[data-go=shop]'); await overflow('shop'); await p.click('#op'); await p.locator('.opt:not([disabled])').nth(0).click(); await p.waitForTimeout(300); await p.click('#bk');
     for (const lvl of ['same', 'hard']) {
       await p.click('[data-go=dad]'); await p.click(`[data-dl=${lvl}]`); await p.click('#st');
       const qText = async () => (await p.$('.q')) ? p.innerText('.q') : p.innerText('.story');
       const her = [], dad = [];
-      for (let k = 0; k < 8; k++) { her.push(await qText()); await (await p.$$('.opt'))[0].click(); await p.waitForTimeout(950); }
-      await p.click('#dg'); for (let k = 0; k < 8; k++) { dad.push(await qText()); await (await p.$$('.opt'))[1].click(); await p.waitForTimeout(950); }
+      for (let k = 0; k < 8; k++) { her.push(await qText()); await p.locator('.opt:not([disabled])').nth(0).click(); await nextQ(k); }
+      await p.click('#dg'); for (let k = 0; k < 8; k++) { dad.push(await qText()); await p.locator('.opt:not([disabled])').nth(1).click(); await nextQ(k); }
       const same = her.filter((q, k) => q === dad[k]).length; if (same > 1) fail(`Dad got ${same}/8 identical questions (${lvl})`);
       if (!await p.$('#re')) fail('Challenge Dad result missing'); while (await p.$('.overlay #ok')) await p.click('.overlay #ok');
       if ((await p.$$('.rv')).length !== 8) fail('her answer review should list 8 questions');
@@ -53,12 +59,12 @@ const SIZES = [[360, 740, 'small Android'], [390, 844, 'iPhone'], [412, 915, 'la
       if (!/You used/.test(await p.innerText('#fb'))) fail('coach did not recognise the word "' + word + '"');
       await overflow('sentence feedback'); await p.click('#nx');
     }
-    for (let k = 0; k < 3; k++) { await (await p.$$('.gopt'))[0].click(); await p.waitForTimeout(150); await p.click('#nx'); }
+    for (let k = 0; k < 3; k++) { await p.locator('.gopt:not([disabled])').nth(0).click(); await p.waitForTimeout(150); await p.click('#nx'); }
     if (!await p.$('#wp')) fail('word quiz did not finish'); while (await p.$('.overlay #ok')) await p.click('.overlay #ok'); await p.click('#wp');
     await p.click('#rh');
     for (let k = 0; k < 20; k++) {
       if (await p.$('#wp')) break;
-      if (await p.$('#ty')) { await p.fill('#ty', 'zzz'); await p.click('#go2'); } else await (await p.$$('.gopt'))[0].click();
+      if (await p.$('#ty')) { await p.fill('#ty', 'zzz'); await p.click('#go2'); } else await p.locator('.gopt:not([disabled])').nth(0).click();
       await p.waitForTimeout(150); await overflow('rehearse'); await p.click('#nx');
     }
     if (!await p.$('#wp')) fail('rehearsal did not finish'); while (await p.$('.overlay #ok')) await p.click('.overlay #ok'); await p.click('#wp');

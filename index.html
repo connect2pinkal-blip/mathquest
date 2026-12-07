@@ -613,7 +613,8 @@ function wordBank(){const L=learned().sort();
 
 /* ---------- screens ---------- */
 function setTheme(){document.body.className='t-'+(S.profile?S.profile.theme:'galaxy')}
-function go(fn,...a){window.scrollTo(0,0);fn(...a)}
+let NAV=0;
+function go(fn,...a){NAV++;window.scrollTo(0,0);fn(...a)}
 
 function onboard(step=0,draft={name:'',avatar:'🦊',theme:'galaxy'}){
  app.innerHTML=`<div class="stack" style="padding-top:20px">
@@ -660,7 +661,7 @@ function startDaily(){const qs=[];S.mistakes.slice(0,3).forEach(m=>qs.push(makeQ
  const ct=pick(['tables','sums','pl']),cq=makeQ(ct,Math.min(2,S.levels[ct]+1));cq.challenge=true;qs.push(cq);
  play({mode:'Daily Mix',daily:true,qs:shuffle(qs)})}
 
-function play(cfg){let i=0,score=0,t0=Date.now(),qStart,timerId,answered;let gained=0,stageUp=-1,lvUps=[];
+function play(cfg){const tok=NAV;let i=0,score=0,t0=Date.now(),qStart,timerId,answered;let gained=0,stageUp=-1,lvUps=[];
  function show(){answered=false;const q=cfg.qs[i];qStart=Date.now();
   app.innerHTML=`<div class="row"><button class="back" id="bk">✕</button><div class="grow bar"><i style="width:${i/cfg.qs.length*100}%"></i></div><span class="pill">${i+1}/${cfg.qs.length}</span></div>
   ${cfg.who?`<p style="text-align:center;font-weight:800;margin:6px 0 0">${esc(cfg.who)}'s turn</p>`:''}
@@ -684,7 +685,7 @@ function play(cfg){let i=0,score=0,t0=Date.now(),qStart,timerId,answered;let gai
    $('#tb').onclick=()=>{$('#tr').innerHTML=`<div class="trick step" style="opacity:1">${esc(q.trick)}</div>`;$('#tb').remove()};
    $('#skip').onclick=()=>next();$('#again').onclick=()=>{const s=makeQ(q.topic,q.level,q.tag);s.retry=true;cfg.qs.splice(i+1,0,s);next(true)};
    setTimeout(()=>$('#after')&&$('#after').scrollIntoView({behavior:'smooth',block:'start'}),300)}}
- function next(retry){i++;if(i<cfg.qs.length)show();else finish()}
+ function next(retry){if(tok!==NAV)return;i++;if(i<cfg.qs.length)show();else finish()}
  function finish(){const secs=Math.round((Date.now()-t0)/1000);
   if(cfg.dad)return cfg.done(score,secs,cfg.res);
   const real=cfg.qs.filter(q=>!q.retry).length;
