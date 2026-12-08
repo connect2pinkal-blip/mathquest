@@ -104,6 +104,24 @@ const SIZES = [[360, 740, 'small Android'], [390, 844, 'iPhone'], [412, 915, 'la
     await p.reload(); const hi = await p.innerText('.top'); if (!/Tester/.test(hi)) fail('progress not saved after reload');
     await p.close();
   }
+  // in-app updater: simulate the Android app and a newer release on GitHub
+  {
+    const p = await b.newPage({ viewport: { width: 390, height: 844 } });
+    p.on('pageerror', e => problems.push('[updater] JS error: ' + e.message));
+    await p.addInitScript(() => { window.Capacitor = { isNativePlatform: () => true }; });
+    let ver = '9.9.9';
+    await p.route('https://api.github.com/**', r => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' },
+      body: JSON.stringify({ name: 'MathQuest v' + ver, body: 'Test notes', assets: [{ name: 'MathQuest.apk', browser_download_url: 'https://github.com/x/MathQuest.apk' }] }) }));
+    await p.goto(URL); await p.fill('#nm', 'U'); await p.click('#go');
+    await p.waitForSelector('#updgo', { timeout: 5000 }).catch(() => problems.push('[updater] no update banner for a newer version'));
+    if (await p.$('#updgo') && await p.getAttribute('#updgo', 'href') !== 'https://github.com/x/MathQuest.apk') problems.push('[updater] wrong download link');
+    if (await p.$('#updlater')) { await p.click('#updlater'); if (await p.$('#updgo')) problems.push('[updater] Later did not hide banner'); }
+    ver = '0.0.1'; await p.click('#me'); await p.click('#cu'); await p.waitForTimeout(500);
+    if (!/latest version/.test(await p.innerText('#uc'))) problems.push('[updater] older release should say up to date');
+    ver = '9.9.9'; await p.click('#cu'); await p.waitForTimeout(500);
+    if (!await p.$('#uc #updgo')) problems.push('[updater] manual check did not offer update');
+    await p.close();
+  }
   await b.close();
   if (problems.length) { console.error('QA FAILED:\n' + problems.join('\n')); process.exit(1); }
   console.log('QA PASSED on ' + SIZES.map(s => s[2]).join(', '));

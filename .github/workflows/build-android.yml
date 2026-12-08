@@ -57,13 +57,33 @@ jobs:
             done
           done
           rm -rf build/android/app/src/main/res/mipmap-anydpi-v26
-      - name: Build APK
-        run: cd build/android && chmod +x gradlew && ./gradlew assembleDebug --no-daemon
+      - name: Set version
+        run: |
+          VER=$(grep -o "const VERSION='[0-9.]*'" index.html | grep -o "[0-9][0-9.]*")
+          echo "VER=$VER" >> $GITHUB_ENV
+          sed -i "s/versionCode 1$/versionCode ${GITHUB_RUN_NUMBER}/; s/versionName \"1.0\"/versionName \"$VER\"/" build/android/app/build.gradle
+          grep -E "versionCode|versionName" build/android/app/build.gradle
+      - name: Build release APK
+        run: cd build/android && chmod +x gradlew && ./gradlew assembleRelease --no-daemon
+      - name: Sign with the permanent key (fails if key missing or wrong)
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+          STORE_PASS: ${{ secrets.STORE_PASS }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ] || [ -z "$STORE_PASS" ]; then echo "::error::Signing key secrets missing - refusing to build"; exit 1; fi
+          echo "$KEYSTORE_B64" | base64 -d > key.jks
+          BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          $BT/zipalign -p -f 4 build/android/app/build/outputs/apk/release/app-release-unsigned.apk aligned.apk
+          $BT/apksigner sign --ks key.jks --ks-pass env:STORE_PASS --ks-key-alias mathquest --out "$FILE" aligned.apk
+          rm -f key.jks
+          GOT=$($BT/apksigner verify --print-certs "$FILE" | grep -m1 "SHA-256 digest" | awk '{print $NF}')
+          WANT=$(cat signing-cert.sha256)
+          echo "cert: $GOT"
+          if [ "$GOT" != "$WANT" ]; then echo "::error::APK signed with unexpected key - refusing to publish"; exit 1; fi
       - name: Publish download
         run: |
-          cp build/android/app/build/outputs/apk/debug/app-debug.apk "$FILE"
           gh release delete "$TAG" -y --cleanup-tag || true
-          if [ "$TAG" = "beta" ]; then NOTE="BETA for parent testing. Installs alongside the real app."; PRE="--prerelease"; else NOTE="Production version for her phone."; PRE=""; fi
-          gh release create "$TAG" "$FILE" -t "$APP_NAME ($(git log -1 --format=%cs))" -n "$NOTE" $PRE --target "$GITHUB_SHA"
+          if [ "$TAG" = "beta" ]; then PRE="--prerelease"; else PRE=""; fi
+          gh release create "$TAG" "$FILE" -t "$APP_NAME v$VER" -F whats-new.txt $PRE --target "$GITHUB_SHA"
         env:
           GH_TOKEN: ${{ github.token }}

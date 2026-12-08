@@ -122,9 +122,9 @@ textarea.inp{font:inherit;font-size:17px}
 <script>
 {
 /* ---------- storage ---------- */
-const VERSION='1.2.0';const CHANNEL=/beta/i.test(document.title)?'Beta':'';
+const VERSION='1.3.0';const CHANNEL=/beta/i.test(document.title)?'Beta':'';
 const KEY='mathquest_v1';
-const blank=()=>({profile:null,stars:0,earned:0,streak:{n:0,last:''},levels:{tables:0,sums:0,pl:0},recent:{tables:[],sums:[],pl:[]},log:[],mistakes:[],cards:[],daily:{date:'',done:false},sessions:[],badges:[],dad:{win:0,lose:0,tie:0},pin:'1234',muted:false,tgroups:1,facts:{},geo:{stamps:{},st:{},india:0},words:{},wordDay:{date:'',list:[],done:false},wordOrder:null});
+const blank=()=>({profile:null,stars:0,earned:0,streak:{n:0,last:''},levels:{tables:0,sums:0,pl:0},recent:{tables:[],sums:[],pl:[]},log:[],mistakes:[],cards:[],daily:{date:'',done:false},sessions:[],badges:[],dad:{win:0,lose:0,tie:0},pin:'1234',muted:false,tgroups:1,facts:{},geo:{stamps:{},st:{},india:0},words:{},wordDay:{date:'',list:[],done:false},wordOrder:null,upd:{}});
 let S;try{S=Object.assign(blank(),JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){S=blank()}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
@@ -611,6 +611,21 @@ function wordBank(){const L=learned().sort();
  $('#bk').onclick=()=>go(words);
  app.querySelectorAll('[data-w]').forEach(b=>b.onclick=()=>{const e=W[wIdx(b.dataset.w)],st=S.words[e[0]];overlay(wcard(e,st.sent.length?`<b>Your sentences</b>${st.sent.map(x=>`<div class="step" style="opacity:1;animation:none">${'⭐'.repeat(x.stars)} ${esc(x.t)}</div>`).join('')}`:'')+'<button class="btn" id="ok">Close</button>');bindSay()})}
 
+/* ---------- updates ---------- */
+const IS_APP=(()=>{try{return !!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform())}catch(e){return false}})();
+const cmpV=(a,b)=>{const x=a.split('.').map(Number),y=b.split('.').map(Number);for(let i=0;i<3;i++){const d=(x[i]||0)-(y[i]||0);if(d)return d}return 0};
+async function checkUpdate(force){S.upd=S.upd||{};if(!force&&(!IS_APP||S.upd.last===today()))return S.upd.avail&&cmpV(S.upd.avail.v,VERSION)>0?S.upd.avail:null;
+ try{const r=await fetch('https://api.github.com/repos/connect2pinkal-blip/mathquest/releases/tags/'+(CHANNEL?'beta':'latest'),{cache:'no-store'});if(!r.ok)throw new Error(r.status);
+  const j=await r.json(),m=/v(\d+\.\d+\.\d+)/.exec(j.name||''),a=(j.assets||[]).find(x=>/\.apk$/i.test(x.name||''));
+  S.upd.last=today();S.upd.avail=m&&a&&/^https:\/\//.test(a.browser_download_url||'')&&cmpV(m[1],VERSION)>0?{v:m[1],notes:String(j.body||'').slice(0,600),url:a.browser_download_url}:null;save();return S.upd.avail}
+ catch(e){return force?'error':null}}
+function updBanner(u){return`<div class="card" style="margin-bottom:14px;border:2px solid var(--c)"><b style="font-size:18px">🚀 New version v${esc(u.v)} is ready!</b>
+ ${u.notes?`<div class="mute" style="white-space:pre-line;font-size:14px;margin:6px 0">${esc(u.notes)}</div>`:''}
+ <p class="mute" style="font-size:13px;margin:6px 0">Tap Update → open the downloaded file → Update. Your stars and progress are kept.</p>
+ <div class="row"><a class="btn warm" id="updgo" href="${esc(u.url)}">Update now</a><button class="btn alt" id="updlater" style="width:auto">Later</button></div></div>`}
+function showUpdate(){checkUpdate(false).then(u=>{const el=document.getElementById('upd');if(!el||!u||S.upd.later===today())return;el.innerHTML=updBanner(u);
+ document.getElementById('updlater').onclick=()=>{S.upd.later=today();save();el.innerHTML=''}})}
+
 /* ---------- screens ---------- */
 function setTheme(){document.body.className='t-'+(S.profile?S.profile.theme:'galaxy')}
 let NAV=0;
@@ -633,7 +648,7 @@ function onboard(step=0,draft={name:'',avatar:'🦊',theme:'galaxy'}){
 function header(){return`<div class="top"><div class="ava">${S.profile.avatar}</div><div class="grow"><b style="font-size:18px">Hi ${esc(S.profile.name)}!</b><div class="mute" style="font-size:13px">${esc(SHOP[shopStage()][2])} owner</div></div><span class="pill">⭐ ${S.stars}</span><span class="pill" title="Days played this week">📅 ${weekDays()}/5</span></div>`}
 
 function home(){setTheme();const dd=S.daily.date===today()&&S.daily.done;const st=SHOP[shopStage()];
- app.innerHTML=header()+`
+ app.innerHTML=header()+`<div id="upd"></div>
  <button class="hero" id="daily"><div class="row"><div class="grow"><div style="font-weight:800;opacity:.75">${dd?'Done for today — bonus round?':'Today\'s challenge · 5 min'}</div><h2>${dd?'Play again':'Daily Mix'}</h2><div style="font-weight:700">Tables · Mental sums · Shop maths</div></div><div style="font-size:54px">${dd?'✅':'🎯'}</div></div></button>
  <div class="tiles">
  ${tile('tables','✖️','Tables',LV[S.levels.tables])}${tile('sums','➕','Mental Sums',LV[S.levels.sums])}
@@ -646,7 +661,7 @@ function home(){setTheme();const dd=S.daily.date===today()&&S.daily.done;const s
  ${S.mistakes.length?`<p class="mute" style="text-align:center;font-size:14px">${S.mistakes.length} tricky one${S.mistakes.length>1?'s':''} saved to practise again in your Daily Mix.</p>`:''}`;
  $('#daily').onclick=()=>go(startDaily);
  app.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{const k=b.dataset.go;if(k==='tables')go(tablePick);else if(k==='sums')go(play,{mode:'Mental sums',qs:Array.from({length:10},()=>makeQ('sums'))});else if(k==='shop')go(shop);else if(k==='dad')go(dadIntro);else if(k==='world')go(world);else if(k==='words')go(words);else if(k==='cards')go(album);else go(rewards)});
- $('#parent').onclick=()=>go(pinGate);$('#me').onclick=()=>go(settings)}
+ $('#parent').onclick=()=>go(pinGate);$('#me').onclick=()=>go(settings);showUpdate()}
 const tile=(k,ic,t,s)=>`<button class="tile" data-go="${k}"><span class="ic">${ic}</span><span><b>${t}</b><br><small>${esc(s)}</small></span></button>`;
 
 function tablePick(){app.innerHTML=`<button class="back" id="bk">← Home</button><h2 style="font-size:34px">Times tables</h2><p class="mute">Level: <span class="lvl">${LV[S.levels.tables]}</span> · your mix: <b>${pool().join(', ')}</b>${(S.tgroups||1)<TG.length?` · master these to unlock <b>${TG[S.tgroups||1].join(' & ')}</b>`:''}</p>
@@ -766,7 +781,8 @@ function dadIntro(){let dl='same';const nm=esc(S.profile.name);
 function settings(){app.innerHTML=`<button class="back" id="bk">← Home</button><h2 style="font-size:34px">My settings</h2>
  <div class="card stack"><b>Avatar</b><div class="chips">${AVAS.map(a=>`<button class="chip ${a===S.profile.avatar?'on':''}" data-a="${a}" style="font-size:24px">${a}</button>`).join('')}</div>
  <b>Theme</b><div class="chips">${THEMES.map(([k,n])=>`<button class="chip ${k===S.profile.theme?'on':''}" data-t="${k}">${n}</button>`).join('')}</div>
- <b>Sound</b><button class="chip ${S.muted?'':'on'}" id="snd">${S.muted?'🔇 Off':'🔊 On'}</button></div><p class="mute" style="text-align:center;font-size:13px">MathQuest ${CHANNEL} v${VERSION}</p>`;
+ <b>Sound</b><button class="chip ${S.muted?'':'on'}" id="snd">${S.muted?'🔇 Off':'🔊 On'}</button></div><button class="btn alt" id="cu" style="margin-top:12px">🔄 Check for updates</button><div id="uc" style="margin-top:10px"></div><p class="mute" style="text-align:center;font-size:13px">MathQuest ${CHANNEL} v${VERSION}</p>`;
+ $('#cu').onclick=async()=>{$('#uc').innerHTML='<p class="mute">Checking…</p>';const u=await checkUpdate(true);if(!$('#uc'))return;if(u==='error')$('#uc').innerHTML='<p class="mute">Couldn\'t check — are you online? Try again later.</p>';else if(u){S.upd.later='';save();$('#uc').innerHTML=updBanner(u);$('#updlater').onclick=()=>{$('#uc').innerHTML=''}}else $('#uc').innerHTML='<p class="mute">✅ You have the latest version.</p>'};
  $('#bk').onclick=()=>go(home);
  app.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{S.profile.avatar=b.dataset.a;save();settings()});
  app.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{S.profile.theme=b.dataset.t;save();setTheme();settings()});
